@@ -84,7 +84,7 @@ a { color: var(--accent); }
 .card:hover { border-color: var(--accent); }
 .card b { display: block; font-weight: 500; line-height: 1.2; }
 
-/* movies */
+/* films and books lists */
 .film {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -103,7 +103,7 @@ a { color: var(--accent); }
 
 .empty { color: var(--muted); font-style: italic; }
 
-/* photos */
+/* photos (not used right now, kept for when the photos page comes back) */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
