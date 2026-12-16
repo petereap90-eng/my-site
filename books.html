@@ -116,6 +116,60 @@
     </section>
   </main>
   <script>
+    const extraCovers = {
+  "The New Dark Ages": {
+    "url": "https://books.google.com/books/publisher/content?id=7rKvEQAAQBAJ&img=1&imgtk=AFLRE70CMk1zBn4UG_0obzF5Eln0-pQn4xWiPvoYHTnGyxuoZdCGSJB-o_7xJU8cgUdGAjfsEcC8XUL6Xl9pF4UFSIXmQkmWvfPv0qI6Aw0_Psx2LK1t-0le-LGMrVqJfaGom0B4ggEF&printsec=frontcover&zoom=1",
+    "isbn": "9781529994346"
+  },
+  "Choose Hard, Live Easy": {
+    "url": "https://viperionpublishing.com/cdn/shop/files/1763504526.png?v=1765823841&width=533",
+    "isbn": "9781736792452"
+  },
+  "The Meaning of Your Life": {
+    "url": "https://books.google.com/books/publisher/content?id=fC6VEQAAQBAJ&img=1&imgtk=AFLRE735IJPnBqb_8XDQYHXYBPXSLfubXXWGXCzVxFFbFBLzlBjg2l_VXf8n7Xs9IIelPVKXKUEhUZh_InJ7jLweU48BBsjqFjPtI4J6H6DSF6bs-zPRLLq6jDC3BcA0qc3akx3XPp7v&printsec=frontcover&zoom=1",
+    "isbn": "9780593545423"
+  },
+  "Lie With Me": {
+    "url": "https://covers.openlibrary.org/b/id/8798568-L.jpg?default=false",
+    "isbn": "9781501197871"
+  },
+  "GIRLS®": {
+    "url": "https://books.google.com/books/publisher/content?id=gdKMEQAAQBAJ&img=1&imgtk=AFLRE73QHla8D7UOgSsza00JKTn92msuQNG_mPVMZHukaMsnABSTxLF8ZqdKFty9n9mhKXxzBjIovAiPr3_9jvbTQAyG8EP_1zDL_vLS4CLN4xoCPuxPM_gTZinJtl38dWiMshWcd5i3&printsec=frontcover&zoom=1",
+    "isbn": "9781250442222"
+  },
+  "Suicidal Empathy": {
+    "url": "https://books.google.com/books/content?id=0ZAB0gEACAAJ&img=1&imgtk=AFLRE72EYYzDf7h6-hF2d4d-R1p9b0wICsA61UV3q7wkITDGcjCvSl0ZmHM6ltqnSAOqEFbArzgloGJuWZkhtALeiPZT9j8vgacJxg9a50pHm0JTFQWp6EQUkchXQznjfe44Fy9yettF&printsec=frontcover&zoom=1",
+    "isbn": "9780063446533"
+  },
+  "Sextinction": {
+    "url": "https://d28hgpri8am2if.cloudfront.net/book_images/onix/cvr9781668057391/sextinction-9781668057391_hr.jpg",
+    "isbn": "9781668057391"
+  },
+  "Occult Feminism": {
+    "url": "https://www.worldofbooks.com/cdn/shop/files/B09NGXZKHB.jpg?v=1751320110&width=1445",
+    "isbn": "9798783546365"
+  },
+  "The Premed Paradox": {
+    "url": "https://www.worldofbooks.com/cdn/shop/files/9798218304928.jpg?v=1789648850&width=1445",
+    "isbn": "9798218304928"
+  },
+  "Free the Darkness": {
+    "url": "https://books.google.com/books/content?id=VTuzzQEACAAJ&img=1&imgtk=AFLRE72A3-yRs6lUiPWZFyQIWyeduLo0RsQTXTLFDcCRijLNMH-_2F6toxBp9svFAVAMcJaigLdxga93S9Ikixjc6AepgHh6ehvMss5p7r-wt_e8DCj5f_bETaoUDMFTANpjrMNMMC3y&printsec=frontcover&zoom=1",
+    "isbn": "9781952687013"
+  },
+  "The Stoic Challenge": {
+    "url": "https://covers.openlibrary.org/b/id/10751550-L.jpg?default=false",
+    "isbn": "9780393652499"
+  },
+  "Legends of Ahn": {
+    "url": "https://images-us.bookshop.org/ingram/9781952687044.jpg?v=63e176ab0da9a81f66f27d0be6d66bbd&width=600",
+    "isbn": "9781952687044"
+  },
+  "Reign of Madness": {
+    "url": "https://intheseries.com/covers/1952687020_hardcover.jpg",
+    "isbn": "9781952687020"
+  }
+};
     const covers = {
   "Wanting": 10580856,
   "Inside the Box": 15270410,
@@ -423,12 +477,20 @@
           card.querySelector('.ptitle').textContent = book.title;
           card.querySelector('.pyear').textContent = book.author;
           const id = covers[book.title];
-          if (id) {
+          const extra = extraCovers[book.title];
+          if (id || extra) {
             const cover = document.createElement('img');
             cover.className = 'cover'; cover.alt = ''; cover.decoding = 'async';
-            cover.dataset.src = 'https://covers.openlibrary.org/b/id/' + id + '-L.jpg?default=false';
+            const sources = id
+              ? ['https://covers.openlibrary.org/b/id/' + id + '-L.jpg?default=false']
+              : [extra.url, 'https://covers.openlibrary.org/b/isbn/' + extra.isbn + '-L.jpg?default=false'];
+            let attempt = 0;
+            cover.dataset.src = sources[0];
             cover.onload = () => card.classList.add('has-cover');
-            cover.onerror = () => cover.remove();
+            cover.onerror = () => {
+              if (++attempt < sources.length) cover.src = sources[attempt];
+              else cover.remove();
+            };
             card.append(cover);
           }
           card.setAttribute('aria-label', book.title + ' by ' + book.author + ', ' + book.year);
