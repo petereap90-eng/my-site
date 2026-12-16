@@ -3,58 +3,236 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>films watched</title>
-  <link rel="stylesheet" href="style.css">
+  <title>films watched · Peter Eap</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: dark; --bg: #09090d; --ink: #f4eee5; --muted: #aaa1a0; --gold: #c7a77d; --line: #ffffff24; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px Arial, Helvetica, sans-serif; }
+    a { color: inherit; }
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+    .skip { position: absolute; left: -9999px; }
+    .skip:focus { left: 12px; top: 12px; z-index: 10; background: var(--bg); padding: 10px; }
+    .site-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 5%; border-bottom: 1px solid var(--line); }
+    .brand { font: 22px Georgia, serif; text-decoration: none; letter-spacing: -.06em; white-space: nowrap; }
+    nav { display: flex; gap: clamp(10px, 2.5vw, 26px); font: 13px ui-monospace, Menlo, monospace; color: var(--muted); }
+    nav a { text-decoration: none; padding: 5px 0; }
+    nav a:hover, nav a[aria-current] { color: var(--ink); }
+    nav a[aria-current] { border-bottom: 1px solid var(--gold); }
+    .toolbar { position: sticky; top: 0; z-index: 700; height: 52px; background: var(--bg); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 5%; }
+    .toggle, .control { background: #ffffff0a; border: 1px solid var(--line); border-radius: 24px; padding: 8px 14px; font-size: 13px; }
+    .toggle:hover, .control:hover { background: #ffffff18; }
+    .count { color: var(--muted); font-size: 13px; }
+    .runway { position: relative; }
+    .stage { position: sticky; top: 52px; height: calc(100vh - 52px); height: calc(100svh - 52px); min-height: 280px; overflow: hidden; background: radial-gradient(ellipse at 65% 45%, #27202a, #111119 42%, #09090d 76%); }
+    .copy { position: absolute; left: 5%; top: 29%; width: 34%; z-index: 3; pointer-events: none; }
+    .kicker { color: var(--gold); text-transform: uppercase; letter-spacing: .24em; font-size: 11px; }
+    h1 { font: 400 clamp(36px, 6.5vw, 88px)/.98 Georgia, serif; letter-spacing: -.065em; margin: 16px 0 23px; }
+    .current { font: 400 clamp(20px, 2.6vw, 34px)/1.12 Georgia, serif; letter-spacing: -.03em; }
+    .year, .hint { color: var(--muted); font-size: 13px; margin-top: 9px; }
+    .hint { margin-top: 24px; line-height: 1.5; }
+    .scene { position: absolute; inset: 0 0 8% 37%; overflow: hidden; }
+    .axis { position: absolute; left: 50%; top: 5%; bottom: 5%; width: 1px; background: linear-gradient(transparent, #bd9b6840, transparent); }
+    .poster { position: absolute; left: 50%; top: 50%; width: clamp(86px, 15vw, 200px); aspect-ratio: 2 / 3; border: 1px solid #ffffff45; border-radius: 5px; overflow: hidden; color: white; box-shadow: 0 15px 35px #0009; isolation: isolate; transform-origin: center; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; padding: 10px; background: var(--base); }
+    .art { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(ellipse at 50% 28%, var(--light), transparent 65%), linear-gradient(150deg, var(--base), var(--dark)); }
+    .sun { position: absolute; width: 62%; aspect-ratio: 1; left: 19%; top: 13%; border-radius: 50%; background: linear-gradient(155deg, var(--light), var(--base)); box-shadow: 0 0 28px var(--light); opacity: .9; transition: transform .3s; }
+    .poster:hover .sun { transform: scale(1.1); }
+    .ridge { position: absolute; bottom: 0; width: 140%; height: 48%; left: -20%; background: var(--dark); clip-path: polygon(0 40%, 17% 27%, 31% 48%, 49% 7%, 65% 38%, 81% 18%, 100% 35%, 100% 100%, 0 100%); }
+    .lines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #ffffff08 0px, #ffffff08 1px, transparent 2px, transparent 5px); }
+    .ptitle { font: 400 clamp(13px, 2vw, 28px)/1 Georgia, serif; letter-spacing: .025em; text-shadow: 0 2px 8px #000; overflow-wrap: anywhere; }
+    .pyear { font: 10px Arial, sans-serif; letter-spacing: .18em; margin-top: 7px; opacity: .85; }
+    .controls { position: absolute; bottom: 0; left: 0; right: 0; padding: 15px 5% 19px; display: flex; align-items: center; gap: 15px; background: linear-gradient(transparent, #09090de8); z-index: 5; }
+    .control { width: 38px; height: 38px; padding: 0; font-size: 19px; }
+    .control:disabled { opacity: .35; cursor: default; }
+    #position { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #scrub { flex: 1; min-width: 20px; height: 4px; accent-color: var(--gold); cursor: pointer; }
+    .film-list { max-width: 900px; margin: 24px auto 70px; padding: 0 5%; }
+    .film-list h1 { font-size: clamp(40px, 6vw, 70px); }
+    .film-list ul { list-style: none; padding: 0; }
+    .film-list li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font: 22px Georgia, serif; }
+    .film-list li span:last-child { color: var(--muted); font: 14px Arial, sans-serif; align-self: center; }
+    [hidden] { display: none !important; }
+    @media (max-width: 550px) {
+      .site-header { padding: 14px 5%; }
+      .brand { font-size: 18px; }
+      nav { font-size: 11px; }
+      .copy { top: 3%; width: 90%; }
+      h1 { font-size: 36px; margin: 8px 0; }
+      h1 br { display: none; }
+      .current, .year, .hint { display: none; }
+      .scene { inset: 20% 0 9%; }
+      .poster { width: clamp(85px, 25vw, 145px); }
+    }
+    @media (max-height: 500px) {
+      .copy { top: 22%; }
+      .hint { display: none; }
+      .poster { width: clamp(72px, 20vh, 110px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
 </head>
 <body>
-  <div class="wrap">
-    <nav>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="index.html">Peter Eap</a>
+    <nav aria-label="Main navigation">
       <a href="index.html">home</a>
       <a href="books.html">books read</a>
-      <a class="here" href="movies.html">films watched</a>
+      <a href="movies.html" aria-current="page">films watched</a>
     </nav>
-
-    <h1>films watched</h1>
-    <p class="lede" id="count"></p>
-
-    <div id="list"></div>
-  </div>
-
+  </header>
+  <main id="main">
+    <div class="toolbar" id="toolbar" hidden>
+      <span class="count" id="count"></span>
+      <button class="toggle" id="toggle" type="button" aria-pressed="false">List view</button>
+    </div>
+    <section class="runway" id="runway" aria-label="Film spiral" hidden>
+      <div class="stage" id="stage">
+        <div class="copy">
+          <div class="kicker">Personal cinema</div>
+          <h1>Films<br> watched</h1>
+          <div class="current" id="title"></div>
+          <div class="year" id="year"></div>
+          <p class="hint">Scroll to descend through the collection.</p>
+        </div>
+        <div class="scene" id="scene"><div class="axis" aria-hidden="true"></div></div>
+        <div class="controls" aria-label="Carousel controls">
+          <button class="control" id="prev" type="button" aria-label="Previous film">↑</button>
+          <span id="position" aria-live="off"></span>
+          <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Film position">
+          <button class="control" id="next" type="button" aria-label="Next film">↓</button>
+        </div>
+      </div>
+    </section>
+    <section class="film-list" id="listView" aria-label="Film list">
+      <h1>films watched</h1>
+      <p id="listStatus">Loading films…</p>
+      <ul id="list"></ul>
+      <noscript>Please enable JavaScript to load the film list.</noscript>
+    </section>
+  </main>
   <script>
-    function el(tag, cls, text) {
-      const e = document.createElement(tag);
-      if (cls) e.className = cls;
-      if (text !== undefined) e.textContent = text;
-      return e;
+    const el = id => document.getElementById(id);
+    const runway = el('runway'), stage = el('stage'), scene = el('scene');
+    const scroller = document.scrollingElement;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const colors = [
+      ['#8c3a15','#ffb75b','#28130c'], ['#694526','#d9a76a','#21150d'],
+      ['#433353','#bca0cb','#191320'], ['#8a2223','#faad57','#290e17'],
+      ['#254e4d','#97d8bd','#101d25'], ['#234163','#86c1f1','#101629'],
+      ['#23354e','#93bce2','#101725'], ['#8f381c','#ff9c51','#2d110d']
+    ];
+    let films = [], cards = [], target = 0, rendered = 0, last = -1, listMode = reduced;
+    const clamp = n => Math.max(0, Math.min(films.length - 1, n));
+    function bounds() {
+      const top = runway.getBoundingClientRect().top + window.scrollY;
+      return { top, distance: Math.max(1, runway.offsetHeight - stage.offsetHeight) };
     }
-
-    fetch("movies.json")
-      .then(r => r.json())
-      .then(movies => {
-        const key = t => t.replace(/^(the|a|an)\s+/i, "");
-        movies.sort((a, b) => key(a.title).localeCompare(key(b.title)));
-        document.getElementById("count").textContent =
-          movies.length + (movies.length === 1 ? " film logged." : " films logged.");
-
-        const list = document.getElementById("list");
-        if (!movies.length) {
-          list.appendChild(el("p", "empty", "Nothing here yet."));
-          return;
-        }
-
-        movies.forEach(m => {
-          const row = el("div", "film");
-          const title = el("div", "title", m.title + " ");
-          title.appendChild(el("span", "year", "(" + m.year + ")"));
-          row.appendChild(title);
-          list.appendChild(row);
+    function readScroll() {
+      if (listMode || !films.length) return;
+      const b = bounds();
+      target = clamp((window.scrollY - b.top) / b.distance * (films.length - 1));
+    }
+    function jump(i) {
+      const b = bounds();
+      const top = b.top + clamp(i) / Math.max(1, films.length - 1) * b.distance;
+      window.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' });
+    }
+    function draw() {
+      if (!listMode) {
+        rendered += (target - rendered) * (reduced ? 1 : .13);
+        const radius = Math.min(scene.clientWidth * .32, 220);
+        const pitch = Math.min(scene.clientHeight * .19, 135);
+        cards.forEach((card, i) => {
+          const d = i - rendered;
+          if (Math.abs(d) > 4.3) {
+            card.style.visibility = 'hidden';
+            card.tabIndex = -1;
+            return;
+          }
+          const angle = d * 1.04, z = Math.cos(angle) * radius;
+          const x = Math.sin(angle) * radius, y = d * pitch;
+          card.style.visibility = 'visible';
+          card.style.transform = 'translate(-50%,-50%) translate(' + x + 'px,' + y + 'px) scale(' + (1 + z / 1000) + ') rotateY(' + (-Math.sin(angle) * 19) + 'deg)';
+          card.style.zIndex = Math.round(z + 300);
+          card.style.opacity = Math.min(1, (4.3 - Math.abs(d)) * 1.3) * (.65 + .35 * (Math.cos(angle) + 1) / 2);
+          card.style.filter = 'brightness(' + (.73 + .27 * (Math.cos(angle) + 1) / 2) + ')';
+          card.tabIndex = Math.abs(d) < 1.7 ? 0 : -1;
         });
+        const i = clamp(Math.round(rendered));
+        if (i !== last) {
+          last = i;
+          el('title').textContent = films[i].title;
+          el('year').textContent = films[i].year;
+          el('position').textContent = String(i + 1).padStart(2, '0') + ' / ' + films.length;
+          el('prev').disabled = i === 0;
+          el('next').disabled = i === films.length - 1;
+        }
+        el('scrub').value = Math.round(target);
+      }
+      requestAnimationFrame(draw);
+    }
+    function setMode() {
+      runway.hidden = listMode;
+      el('listView').hidden = !listMode;
+      el('toggle').textContent = listMode ? 'Spiral view' : 'List view';
+      el('toggle').setAttribute('aria-pressed', String(listMode));
+      if (!listMode) {
+        rendered = target;
+        requestAnimationFrame(() => jump(Math.round(target)));
+      }
+    }
+    el('toggle').onclick = () => {
+      listMode = !listMode;
+      setMode();
+      if (listMode) el('toolbar').scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    el('prev').onclick = () => jump(Math.round(target) - 1);
+    el('next').onclick = () => jump(Math.round(target) + 1);
+    el('scrub').oninput = () => jump(Number(el('scrub').value));
+    stage.addEventListener('keydown', e => {
+      if (e.target === el('scrub')) return;
+      if (['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        jump(Math.round(target) + (['ArrowDown','ArrowRight'].includes(e.key) ? 1 : -1));
+      }
+    });
+    window.addEventListener('scroll', readScroll, { passive: true });
+    window.addEventListener('resize', readScroll);
+    fetch('movies.json')
+      .then(r => { if (!r.ok) throw new Error('Load failed'); return r.json(); })
+      .then(data => {
+        films = data;
+        el('listStatus').textContent = films.length ? '' : 'Nothing here yet.';
+        if (!films.length) return;
+        el('count').textContent = films.length + ' films logged.';
+        films.forEach((film, i) => {
+          const row = document.createElement('li');
+          const name = document.createElement('span'), year = document.createElement('span');
+          name.textContent = film.title; year.textContent = film.year;
+          row.append(name, year); el('list').append(row);
+          const card = document.createElement('button');
+          const c = colors[i % colors.length];
+          card.type = 'button'; card.className = 'poster';
+          card.style.setProperty('--base', c[0]);
+          card.style.setProperty('--light', c[1]);
+          card.style.setProperty('--dark', c[2]);
+          card.innerHTML = '<div class="art" aria-hidden="true"><div class="sun"></div><div class="ridge"></div><div class="lines"></div></div><span class="ptitle"></span><span class="pyear"></span>';
+          card.querySelector('.ptitle').textContent = film.title;
+          card.querySelector('.pyear').textContent = film.year;
+          card.setAttribute('aria-label', film.title + ', ' + film.year);
+          card.onclick = () => jump(i);
+          scene.append(card); cards.push(card);
+        });
+        el('scrub').max = films.length - 1;
+        runway.style.height = 'calc(100svh - 52px + ' + Math.max(1, films.length - 1) * 180 + 'px)';
+        el('toolbar').hidden = false;
+        setMode(); readScroll(); draw();
       })
-      .catch(() => {
-        document.getElementById("list").appendChild(
-          el("p", "empty", "Couldn't load the list.")
-        );
-      });
+      .catch(() => { el('listStatus').textContent = "Couldn't load the list."; });
   </script>
 </body>
 </html>
