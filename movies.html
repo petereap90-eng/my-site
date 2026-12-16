@@ -40,13 +40,16 @@
     .poster:hover .sun { transform: scale(1.1); }
     .ridge { position: absolute; bottom: 0; width: 140%; height: 48%; left: -20%; background: var(--dark); clip-path: polygon(0 40%, 17% 27%, 31% 48%, 49% 7%, 65% 38%, 81% 18%, 100% 35%, 100% 100%, 0 100%); }
     .lines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #ffffff08 0px, #ffffff08 1px, transparent 2px, transparent 5px); }
+    .poster .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; opacity: 0; transition: opacity .2s; }
+    .poster.has-cover .cover { opacity: 1; }
+    .poster.has-cover .ptitle, .poster.has-cover .pyear { visibility: hidden; }
     .ptitle { font: 400 clamp(13px, 2vw, 28px)/1 Georgia, serif; letter-spacing: .025em; text-shadow: 0 2px 8px #000; overflow-wrap: anywhere; }
     .pyear { font: 10px Arial, sans-serif; letter-spacing: .18em; margin-top: 7px; opacity: .85; }
     .controls { position: absolute; bottom: 0; left: 0; right: 0; padding: 15px 5% 19px; display: flex; align-items: center; gap: 15px; background: linear-gradient(transparent, #09090de8); z-index: 5; }
     .control { width: 38px; height: 38px; padding: 0; font-size: 19px; }
     .control:disabled { opacity: .35; cursor: default; }
     #position { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    #scrub { flex: 1; min-width: 20px; height: 4px; accent-color: var(--gold); cursor: pointer; }
+    .controls { justify-content: space-between; }
     .film-list { max-width: 900px; margin: 24px auto 70px; padding: 0 5%; }
     .film-list h1 { font-size: clamp(40px, 6vw, 70px); }
     .film-list ul { list-style: none; padding: 0; }
@@ -102,7 +105,6 @@
         <div class="controls" aria-label="Carousel controls">
           <button class="control" id="prev" type="button" aria-label="Previous film">↑</button>
           <span id="position" aria-live="off"></span>
-          <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Film position">
           <button class="control" id="next" type="button" aria-label="Next film">↓</button>
         </div>
       </div>
@@ -117,8 +119,31 @@
   <script>
     const el = id => document.getElementById(id);
     const runway = el('runway'), stage = el('stage'), scene = el('scene');
-    const scroller = document.scrollingElement;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const posterPaths = {
+      "Dune: Part Two": "5/52/Dune_Part_Two_poster.jpeg",
+      "Dune": "8/8e/Dune_%282021_film%29.jpg",
+      "Tony": "6/68/Tony_%282026_film%29_poster.jpg",
+      "Pulp Fiction": "3/3b/Pulp_Fiction_%281994%29_poster.jpg",
+      "The Invite": "f/f9/The_Invite_poster.jpg",
+      "The Odyssey": "9/90/The_Odyssey_%282026_film%29_poster.jpg",
+      "Project Hail Mary": "3/3b/Project_Hail_Mary_poster.jpg",
+      "Oppenheimer": "4/4a/Oppenheimer_%28film%29.jpg",
+      "Interstellar": "b/bc/Interstellar_film_poster.jpg",
+      "Good Will Hunting": "5/52/Good_Will_Hunting.png",
+      "Mayday": "0/01/Mayday_poster.jpg",
+      "Eternity": "6/6b/Eternity_film_poster.jpg",
+      "Spider-Man: Homecoming": "f/f9/Spider-Man_Homecoming_poster.jpg",
+      "Spider-Man: Far From Home": "b/bd/Spider-Man_Far_From_Home_poster.jpg",
+      "Spider-Man: No Way Home": "0/00/Spider-Man_No_Way_Home_poster.jpg",
+      "Spider-Man: Brand New Day": "9/9a/Spider-Man_Brand_New_Day_poster.jpg",
+      "Mean Girls": "a/ac/Mean_Girls_film_poster.png",
+      "Legally Blonde": "b/be/Legally_Blonde_film_poster.png",
+      "The Truman Show": "c/cd/Trumanshow.jpg",
+      "Napoleon": "2/2e/Napoleon_Film_poster.jpg",
+      "Spider-Man: Across the Spider-Verse": "b/b4/Spider-Man-_Across_the_Spider-Verse_poster.jpg",
+      "Spider-Man: Into the Spider-Verse": "f/fa/Spider-Man_Into_the_Spider-Verse_poster.png"
+};
     const colors = [
       ['#8c3a15','#ffb75b','#28130c'], ['#694526','#d9a76a','#21150d'],
       ['#433353','#bca0cb','#191320'], ['#8a2223','#faad57','#290e17'],
@@ -171,7 +196,6 @@
           el('prev').disabled = i === 0;
           el('next').disabled = i === films.length - 1;
         }
-        el('scrub').value = Math.round(target);
       }
       requestAnimationFrame(draw);
     }
@@ -192,9 +216,7 @@
     };
     el('prev').onclick = () => jump(Math.round(target) - 1);
     el('next').onclick = () => jump(Math.round(target) + 1);
-    el('scrub').oninput = () => jump(Number(el('scrub').value));
     stage.addEventListener('keydown', e => {
-      if (e.target === el('scrub')) return;
       if (['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.key)) {
         e.preventDefault();
         jump(Math.round(target) + (['ArrowDown','ArrowRight'].includes(e.key) ? 1 : -1));
@@ -221,13 +243,23 @@
           card.style.setProperty('--light', c[1]);
           card.style.setProperty('--dark', c[2]);
           card.innerHTML = '<div class="art" aria-hidden="true"><div class="sun"></div><div class="ridge"></div><div class="lines"></div></div><span class="ptitle"></span><span class="pyear"></span>';
+          const path = posterPaths[film.title];
+          if (path) {
+            const cover = document.createElement('img');
+            cover.className = 'cover';
+            cover.alt = '';
+            cover.decoding = 'async';
+            cover.onload = () => card.classList.add('has-cover');
+            cover.onerror = () => cover.remove();
+            cover.src = 'https://upload.wikimedia.org/wikipedia/en/' + path;
+            card.append(cover);
+          }
           card.querySelector('.ptitle').textContent = film.title;
           card.querySelector('.pyear').textContent = film.year;
           card.setAttribute('aria-label', film.title + ', ' + film.year);
           card.onclick = () => jump(i);
           scene.append(card); cards.push(card);
         });
-        el('scrub').max = films.length - 1;
         runway.style.height = 'calc(100svh - 52px + ' + Math.max(1, films.length - 1) * 180 + 'px)';
         el('toolbar').hidden = false;
         setMode(); readScroll(); draw();
