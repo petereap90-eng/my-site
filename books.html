@@ -34,14 +34,17 @@
     .hint { margin-top: 24px; line-height: 1.5; }
     .scene { position: absolute; inset: 0 0 8% 37%; overflow: hidden; }
     .axis { position: absolute; left: 50%; top: 5%; bottom: 5%; width: 1px; background: linear-gradient(transparent, #bd9b6840, transparent); }
-    .poster { position: absolute; left: 50%; top: 50%; width: clamp(86px, 15vw, 200px); aspect-ratio: 2 / 3; border: 1px solid #ffffff45; border-radius: 5px; overflow: hidden; color: white; box-shadow: 0 15px 35px #0009; isolation: isolate; transform-origin: center; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; padding: 10px; background: var(--base); }
+    .poster { position: absolute; left: 50%; top: 50%; --book-height: calc(clamp(86px, 15vw, 200px) * 1.5); width: clamp(86px, 15vw, 200px); aspect-ratio: 2 / 3; border: 1px solid #ffffff45; border-radius: 5px; overflow: hidden; color: white; box-shadow: 0 15px 35px #0009; isolation: isolate; transform-origin: center; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; padding: 10px; background: var(--base); }
     .art { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(ellipse at 50% 28%, var(--light), transparent 65%), linear-gradient(150deg, var(--base), var(--dark)); }
     .sun { position: absolute; width: 62%; aspect-ratio: 1; left: 19%; top: 13%; border-radius: 50%; background: linear-gradient(155deg, var(--light), var(--base)); box-shadow: 0 0 28px var(--light); opacity: .9; transition: transform .3s; }
     .poster:hover .sun { transform: scale(1.1); }
     .ridge { position: absolute; bottom: 0; width: 140%; height: 48%; left: -20%; background: var(--dark); clip-path: polygon(0 40%, 17% 27%, 31% 48%, 49% 7%, 65% 38%, 81% 18%, 100% 35%, 100% 100%, 0 100%); }
     .lines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #ffffff08 0px, #ffffff08 1px, transparent 2px, transparent 5px); }
-    .poster .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; opacity: 0; transition: opacity .2s; }
+    .poster .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; opacity: 0; transition: opacity .2s; }
     .poster.has-cover .cover { opacity: 1; }
+    .poster.has-cover { width: calc(var(--book-height) * var(--ratio)); height: var(--book-height); padding: 0; border: 0; border-radius: 3px; background: #191818; }
+    .poster.has-cover .art { display: none; }
+    .poster.has-cover::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 0 1px #ffffff29; background: linear-gradient(90deg,#0003,transparent 2%,#0002 3%,#fff1 4%,transparent 6%); }
     .poster.has-cover .ptitle, .poster.has-cover .pyear { visibility: hidden; }
     .ptitle { font: 400 clamp(13px, 2vw, 28px)/1 Georgia, serif; letter-spacing: .025em; text-shadow: 0 2px 8px #000; overflow-wrap: anywhere; }
     .pyear { font: 10px Arial, sans-serif; letter-spacing: .18em; margin-top: 7px; opacity: .85; }
@@ -64,12 +67,12 @@
       h1 br { display: none; }
       .current, .year, .hint { display: none; }
       .scene { inset: 20% 0 9%; }
-      .poster { width: clamp(85px, 25vw, 145px); }
+      .poster { --book-height: calc(clamp(85px, 25vw, 145px) * 1.5); width: clamp(85px, 25vw, 145px); }
     }
     @media (max-height: 500px) {
       .copy { top: 22%; }
       .hint { display: none; }
-      .poster { width: clamp(72px, 20vh, 110px); }
+      .poster { --book-height: calc(clamp(72px, 20vh, 110px) * 1.5); width: clamp(72px, 20vh, 110px); }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
@@ -169,6 +172,39 @@
     "url": "https://intheseries.com/covers/1952687020_hardcover.jpg",
     "isbn": "9781952687020"
   }
+};
+    const editions = {
+  "Harry Potter and the Philosopher's Stone": "9781408855652",
+  "Harry Potter and the Chamber of Secrets": "9781408855669",
+  "Harry Potter and the Prisoner of Azkaban": "9781408855676",
+  "Harry Potter and the Goblet of Fire": "9781408855683",
+  "Harry Potter and the Order of the Phoenix": "9781408855690",
+  "Harry Potter and the Half-Blood Prince": "9781408855706",
+  "Harry Potter and the Deathly Hallows": "9781408855713",
+  "The Lightning Thief": "9781368051477",
+  "The Sea of Monsters": "9781368051491",
+  "The Titan’s Curse": "9781368051484",
+  "The Battle of the Labyrinth": "9781368051460",
+  "The Last Olympian": "9781368051453",
+  "Beach Read": "9781984806734",
+  "People We Meet on Vacation": "9781984806758",
+  "Book Lovers": "9780593334836",
+  "Happy Place": "9780593441190",
+  "Funny Story": "9780593441213",
+  "Atomic Habits": "9780735211292",
+  "The Anxious Generation": "9780593652886",
+  "Digital Minimalism": "9780525536512",
+  "A World Without Email": "9780525536550",
+  "Slow Productivity": "9780593544853",
+  "Educated": "9780399590504",
+  "Becoming": "9781524763138",
+  "A Promised Land": "9781524763169",
+  "Project Hail Mary": "9780593135204",
+  "The Martian": "9780553418026",
+  "The Power of Habit": "9780812981605",
+  "Essentialism": "9780804137386",
+  "The Body": "9780385539302",
+  "The Ride of a Lifetime": "9780399592096"
 };
     const covers = {
   "Wanting": 10580856,
@@ -484,9 +520,25 @@
             const sources = id
               ? ['https://covers.openlibrary.org/b/id/' + id + '-L.jpg?default=false']
               : [extra.url, 'https://covers.openlibrary.org/b/isbn/' + extra.isbn + '-L.jpg?default=false'];
+            const isbn = editions[book.title];
+            if (isbn) {
+              const url = isbn.startsWith('978140885')
+                ? 'https://cdn.bloomsbury.com/rep/bjkt/' + isbn + '.jpg'
+                : 'https://images.penguinrandomhouse.com/cover/700jpg/' + isbn;
+              sources.unshift(url, 'https://covers.openlibrary.org/b/isbn/' + isbn + '-L.jpg?default=false');
+            }
             let attempt = 0;
             cover.dataset.src = sources[0];
-            cover.onload = () => card.classList.add('has-cover');
+            cover.onload = () => {
+              const ratio = cover.naturalWidth / cover.naturalHeight;
+              if (cover.naturalWidth < 50 || (attempt + 1 < sources.length &&
+                  (ratio < .48 || ratio > .83 || cover.naturalWidth < 180))) {
+                cover.onerror();
+                return;
+              }
+              card.style.setProperty('--ratio', Math.min(.8, Math.max(.5, ratio)));
+              card.classList.add('has-cover');
+            };
             cover.onerror = () => {
               if (++attempt < sources.length) cover.src = sources[attempt];
               else cover.remove();
