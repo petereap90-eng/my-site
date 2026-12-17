@@ -259,6 +259,7 @@ const SEND_TO=''
 // its small version fetched early to find its shape.
 const photos=[
  {file:'DSCF0264',size:[2000,1334],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/250s',iso:'ISO 500'},
+ {file:'DSCF0516',size:[1333,2000],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1000s',iso:'ISO 500'},
 ].map(p=>({focus:'50% 50%',card:`images/${p.file}-card.webp`,src:`images/${p.file}.webp`,...p,ratio:p.size&&p.size[0]/p.size[1]}))
 // The small inscription on each card's reverse. Set these per photo above later if needed.
 const photoMeta=p=>`<div class="photo-meta"><span class="camera">${p.camera??'FUJIFILM X100VI'}</span><div class="settings"><span>${p.lens??'23mm'}</span><span>${p.aperture??'ƒ/2'}</span><span>${p.shutter??'1/250s'}</span><span>${p.iso??'ISO 500'}</span></div></div>`
