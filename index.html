@@ -1,34 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang=en>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Peter Eap</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Peter Eap</title>
+<style>
+*{box-sizing:border-box}
+body{background:#09090d;color:#f4eee5;margin:0;font:16px Arial,sans-serif}
+main{width:89%;max-width:1500px;margin:auto}
+a{color:inherit;text-decoration:none}
+header,nav,.links{display:flex;align-items:center}
+header{height:clamp(76px,10vh,108px);justify-content:space-between;border-bottom:1px solid #ffffff30}
+header>a{font:25px Georgia;letter-spacing:-.055em}
+nav{gap:2.5vw;font-size:15px;color:#aaa1a0}
+nav a{padding:6px 0}
+nav a:first-child{border-bottom:1px solid #c7a77d;color:#fff}
+a:hover,a:focus-visible{color:#e6be84}
+section{display:grid;justify-items:center;text-align:center;align-items:center;min-height:calc(100svh - clamp(76px,10vh,108px));padding:40px 0 11svh}
+h1{font:400 clamp(48px,7vw,112px)/1 Georgia;letter-spacing:-.068em;margin:0}
+p{font:clamp(18px,1.65vw,28px)/1.45 Arial;max-width:42ch;color:#b3acab;margin:20px auto 32px}
+.links{justify-content:center;gap:3vw;font: clamp(18px,1.8vw,30px) Georgia}
+.links span{display:inline-block;color:#dcb477;transition:.35s;margin-left:.25em}
+.links a:hover span{transform:translateX(6px)}
+@media(max-width:750px){header>a{font-size:20px}
+nav{font-size:13px;gap:3vw}
+h1{font-size:14vw}
+.links{gap:7vw}
+}
+
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
+}
+
+</style>
 </head>
 <body>
-  <div class="wrap">
-    <nav>
-      <a class="here" href="index.html">home</a>
-      <a href="books.html">books read</a>
-      <a href="movies.html">films watched</a>
-    </nav>
-
-    <h1>Hi, I'm Peter.</h1>
-
-    <h2>what i'm currently reading</h2>
-    <ul>
-      <li>The Shallows</li>
-      <li>The Comfort Crisis</li>
-      <li>Meditations</li>
-      <li>A Man Called Ove</li>
-    </ul>
-
-    <h2>Look around</h2>
-    <div class="cards">
-      <a class="card" href="books.html"><b>books read</b></a>
-      <a class="card" href="movies.html"><b>films watched</b></a>
-    </div>
-  </div>
+<main>
+<header>
+<a href="index.html">Peter Eap</a>
+<nav>
+<a href="index.html" aria-current="page">home</a>
+<a href="books.html">books read</a>
+<a href="movies.html">films watched</a>
+</nav>
+</header>
+<section>
+<div>
+<h1>Hi, I’m Peter.</h1>
+<p>I keep track of the books I read and the films I watch.</p>
+<div class="links">
+<a href="books.html">Books read <span aria-hidden="true">→</span>
+</a>
+<a href="movies.html">Films watched <span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</section>
+</main>
 </body>
 </html>
