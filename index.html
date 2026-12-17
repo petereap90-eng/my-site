@@ -52,6 +52,11 @@ nav.gl button{color:transparent}
    mirrored so it reads the right way round once the card has turned. */
 .card .flip{position:absolute;inset:0;border-radius:inherit;pointer-events:none;will-change:transform}
 .card .back{position:absolute;inset:0;border-radius:inherit;border:1px solid var(--edge);background:var(--paper);transform:scaleX(-1);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12%;font-family:'Geist Serif','Times New Roman',serif;line-height:1.1;font-weight:500;color:var(--ink);visibility:hidden}
+/* The reverse is a quiet camera note, like the caption printed on a contact sheet. */
+.photo-meta{display:grid;gap:.55em;width:100%;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:.62em;line-height:1.2;letter-spacing:.04em}
+.photo-meta .camera{font-family:'Geist Serif','Times New Roman',serif;font-size:1.45em;font-weight:600;letter-spacing:-.02em;text-transform:none}
+.photo-meta .settings{display:grid;grid-template-columns:1fr 1fr;gap:.4em .8em;color:color-mix(in srgb,var(--ink) 72%,transparent)}
+.photo-meta .settings span{text-wrap:nowrap}
 /* While a card turns, the side swinging away darkens and a glint sweeps across it. */
 /* A box-shadow is hollow, so once a turning card stops covering it the page shows through its middle.
    While a card turns, the resting shadow fades out and this one takes over: the card's outline cast
@@ -79,6 +84,8 @@ nav.gl button{color:transparent}
 /* The frame's shadow is its own layer, as the sides are masked to the card's shape in flight. */
 #frame .glow{position:absolute;inset:0;border-radius:inherit;box-shadow:0 30px 80px #00000060,0 3px 5px #00000000}
 #frame .back{transform:scaleX(-1);visibility:hidden;background:var(--paper);border:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Geist Serif','Times New Roman',serif;font-size:12cqw;line-height:1.1;font-weight:500;color:var(--ink)}
+#frame .label{width:76%}
+#frame .photo-meta{font-size:2.7cqw}
 .card.away>*,.card.away::before{opacity:0!important}
 #frame.photo{width:min(var(--most),100%,(100dvh - 120px)*var(--ratio));aspect-ratio:var(--ratio)}
 #frame iframe{width:100%;height:100%;border:0;display:block}
@@ -244,8 +251,19 @@ const stage=document.querySelector('#stage')
 // Contact's form. SEND_TO is where messages go: the link a form service such as Formspree gives you, like
 // https://formspree.io/f/abcdwxyz. Until it's filled in, nothing can be sent, and the form says so.
 const SEND_TO=''
-// Blank cards preserve the carousel until photos are added.
-const photos=[2/3,2/3,2000/1316,2000/1333].map(ratio=>({ratio,focus:'50% 50%'}))
+// The photos, in order. Add, remove or rearrange lines here and both sections follow, from one photo to
+// hundreds. file is the photo's name in images: N.webp is the full photo and N-card.webp the small
+// one the cards use, so the page loads fast. Photography and the player show the whole photo; focus is the
+// part Home's 4:5 crop keeps in view (across, down). size is the photo's width and height, so Photography
+// can be laid out before the photo loads. focus and size can be left out; a photo with no size has
+// its small version fetched early to find its shape.
+const photos=[
+ {file:'DSCF0264',size:[2000,1334],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/250s',iso:'ISO 500'},
+].map(p=>({focus:'50% 50%',card:`images/${p.file}-card.webp`,src:`images/${p.file}.webp`,...p,ratio:p.size&&p.size[0]/p.size[1]}))
+// The small inscription on each card's reverse. Set these per photo above later if needed.
+const photoMeta=p=>`<div class="photo-meta"><span class="camera">${p.camera??'FUJIFILM X100VI'}</span><div class="settings"><span>${p.lens??'23mm'}</span><span>${p.aperture??'ƒ/2'}</span><span>${p.shutter??'1/250s'}</span><span>${p.iso??'ISO 500'}</span></div></div>`
+// The shape of Home's cards, width over height, assumed of a photo until its own is known.
+const RATIO=4/5
 // Photography shows each photo once. Home's carousel is a ring with up to ten cards in view, so with fewer
 // photos than that it goes round them more than once; the spare cards are put away in Photography.
 const M=photos.length,N=M*Math.ceil(10/M)
@@ -255,9 +273,9 @@ const cards=Array.from({length:N},(_,i)=>{
  const p=photos[i%M]
  el._i=i
  put(el,'display','none') // Until render() finds it's in view.
- el.innerHTML=`<div class="drop"></div><div class="drop"></div><div class="lifted"><i></i></div><div class="flip"><div class="face"><i></i></div><div class="back"></div><div class="shade"></div><div class="shine"></div></div>`
+ el.innerHTML=`<div class="drop"></div><div class="drop"></div><div class="lifted"><i></i></div><div class="flip"><div class="face"><i></i></div><div class="back">${photoMeta(p)}</div><div class="shade"></div><div class="shine"></div></div>`
  const [near,far]=el.querySelectorAll('.drop');el._shadow=near;el._shadow2=far;el._lifted=el.querySelector('.lifted');el._cast=el.querySelector('.lifted i');el._flip=el.querySelector('.flip');el._face=el.querySelector('.face');el._photo=el.querySelector('.face i');el._back=el.querySelector('.back')
- el.style.setProperty('--image',p.card ? `url(${p.card})` : 'none')
+ el.style.setProperty('--image',`url(${p.card})`)
  el.style.setProperty('--focus',p.focus)
  stage.append(el)
  return el
@@ -270,7 +288,7 @@ function show(el,visible){
 // Fetches a small photo and checks its shape, laying the photos out again if it wasn't as expected.
 let relayout=0
 function fetchSmall(p){
- if(!p.card||p.small)return
+ if(p.small)return
  p.small=new Image()
  p.small.onload=()=>{
   const ratio=p.small.naturalWidth/p.small.naturalHeight
@@ -285,7 +303,7 @@ window.addEventListener('load',()=>photos.forEach(p=>p.ratio||fetchSmall(p)))
 // Fetches a full photo ahead of time, so it's sharp at once when opened: all of them once the page has
 // loaded if there are only a few, otherwise each as it's pointed at.
 function fetchFull(p){
- if(!p.src||p.full)return
+ if(p.full)return
  p.full=new Image()
  p.full.fetchPriority='low'
  p.full.src=p.src
@@ -400,7 +418,6 @@ function settle(){
  player.classList.remove('closing')
 }
 function openVideo(i){
- if(!photos[i%M]?.src)return
  // Mid-flight home, only the same card can be caught and brought back.
  settle()
  if(flight&&i!==openCard)return
@@ -417,7 +434,7 @@ function openVideo(i){
  frame.style.setProperty('--image',`url(${p.src}),url(${p.card})`)
  frame.style.setProperty('--focus',p.focus)
  // Mid-flight the layers are already there, and their animations with them.
- if(!flight)frame.innerHTML=`<div class="glow"></div><div class="side front" role="img"></div><div class="side back"></div>`
+ if(!flight)frame.innerHTML=`<div class="glow"></div><div class="side front" role="img"></div><div class="side back"><div class="label">${photoMeta(p)}</div></div>`
  player.classList.remove('closing')
  player.classList.add('open')
  fly(i,false,landed)
