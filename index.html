@@ -220,7 +220,7 @@ h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-backgr
   <!-- The front: put your own details here. -->
   <section class="leaf" id="front" aria-label="Business card">
    <canvas></canvas>
-   <div class="menu"><strong class="who">Peter Eap</strong><button class="pill" type="button" data-turn>Contact me</button></div>
+   <div class="menu"><strong class="who">Peter Eap</strong><button class="pill" type="button" data-turn>Message me</button></div>
   </section>
   <section class="leaf" id="back" aria-label="Write a message" inert>
    <canvas></canvas>
@@ -251,22 +251,53 @@ const stage=document.querySelector('#stage')
 // Contact's form. SEND_TO is where messages go: the link a form service such as Formspree gives you, like
 // https://formspree.io/f/abcdwxyz. Until it's filled in, nothing can be sent, and the form says so.
 const SEND_TO=''
-// The photos, in order. Add, remove or rearrange lines here and both sections follow, from one photo to
-// hundreds. file is the photo's name in images: N.webp is the full photo and N-card.webp the small
-// one the cards use, so the page loads fast. Photography and the player show the whole photo; focus is the
-// part Home's 4:5 crop keeps in view (across, down). size is the photo's width and height, so Photography
-// can be laid out before the photo loads. focus and size can be left out; a photo with no size has
-// its small version fetched early to find its shape.
+// The photos, in order. Add, remove or rearrange lines here and every section follows, from one photo to
+// hundreds, landscape, portrait, square or panorama.
+//
+// To add a photo: put it in the images folder and add a line like this one, ending in a comma:
+//  {file:'NAME',size:[2048,1365],focus:'50% 50%',camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/250s',iso:'ISO 500'},
+//
+// file   The photo's name. NAME means images/NAME.webp for the full photo (about 2048px on its long side) and
+//        images/NAME-card.webp for a small copy the cards show (about 800px), so the page loads fast. Give
+//        the extension, as in 'NAME.jpg', for a photo in another format. With no -card copy the cards use
+//        the full photo, which works but loads slower.
+// size   Its width and height in pixels, so the layout is right before it loads. If left out or wrong,
+//        the page measures the photo and lays itself out again.
+// focus  The part Home's and Contact's portrait cards keep in view, across then down: '50% 50%' is the
+//        middle, '0% 50%' the left edge, '100% 50%' the right. 'left', 'right', 'top' and 'bottom' work
+//        too. Left out, it's the middle. Photography and the opened photo always show the whole photo.
+// camera, lens, aperture, shutter, iso  What the back of the card says. Any left out are left off.
 const photos=[
- {file:'DSCF0264-v2',size:[2048,1365],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/250s',iso:'ISO 500'},
+ {file:'DSCF0264-v2',size:[2048,1365],focus:'50% 50%',camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/250s',iso:'ISO 500'},
  {file:'DSCF0521-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/800s',iso:'ISO 500'},
- {file:'DSCF0596-v2',size:[2048,1365],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1250s',iso:'ISO 500'},
+ {file:'DSCF0596-v2',size:[2048,1365],focus:'100% 50%',camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1250s',iso:'ISO 500'},
  {file:'DSCF0516-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1000s',iso:'ISO 500'},
  {file:'DSCF0756-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1250s',iso:'ISO 500'},
-].map(p=>({focus:'50% 50%',card:`images/${p.file}-card.webp`,src:`images/${p.file}.webp`,...p,ratio:p.size&&p.size[0]/p.size[1]}))
-// The small inscription on each card's reverse. Set these per photo above later if needed.
-const photoMeta=p=>`<div class="photo-meta"><span class="camera">${p.camera??'FUJIFILM X100VI'}</span><div class="settings"><span>${p.lens??'23mm'}</span><span>${p.aperture??'ƒ/2'}</span><span>${p.shutter??'1/250s'}</span><span>${p.iso??'ISO 500'}</span></div></div>`
-// The shape of Home's cards, width over height, assumed of a photo until its own is known.
+].filter(p=>p&&(p.file||p.src)).map(p=>{
+ // Forgiving of how a line is written: a name with or without its folder or extension, a focus in words,
+ // a size that isn't two numbers (then measured instead).
+ const name=String(p.file??'').trim().replace(/^(\.?\/)?(images\/)?/,'')
+ const base=name.replace(/\.(webp|jpe?g|png|avif|gif|heic)$/i,'')
+ const [w,h]=Array.isArray(p.size)?p.size.map(Number):[]
+ return {...p,file:base,src:p.src??`images/${base===name?name+'.webp':name}`,card:p.card??`images/${base}-card.webp`,
+  focus:readFocus(p.focus),ratio:w>0&&h>0?w/h:undefined}
+})
+// A focus as two percentages, across then down, from '30% 60%', '30%', 'left', 'right top' and the like.
+function readFocus(f){
+ const words={left:['0%',null],right:['100%',null],top:[null,'0%'],bottom:[null,'100%'],center:[null,null],centre:[null,null]}
+ let x=null,y=null
+ String(f??'').trim().toLowerCase().split(/\s+/).filter(Boolean).forEach((v,k)=>{
+  if(words[v]){x=words[v][0]??x;y=words[v][1]??y}
+  else if(!isNaN(parseFloat(v))){const n=Math.min(100,Math.max(0,parseFloat(v)))+'%';if(k===0&&x===null)x=n;else y=n}
+ })
+ return `${x??'50%'} ${y??'50%'}`
+}
+// A path as CSS wants it, so names with spaces or brackets still load.
+const cssUrl=u=>`url("${encodeURI(u).replace(/"/g,'%22')}")`
+// The small inscription on each card's reverse, from what the photo's line gives.
+const photoMeta=p=>`<div class="photo-meta">${p.camera?`<span class="camera">${p.camera}</span>`:''}<div class="settings">${[p.lens,p.aperture,p.shutter,p.iso].filter(Boolean).map(v=>`<span>${v}</span>`).join('')}</div></div>`
+// The shape of every card on Home and in Contact's fan, width over height: each photo is cropped to it around
+// its focus, so the two look uniform whatever the photos' shapes. Also assumed of a photo until its own is known.
 const RATIO=4/5
 // Photography shows each photo once. Home's carousel is a ring with up to ten cards in view, so with fewer
 // photos than that it goes round them more than once; the spare cards are put away in Photography.
@@ -279,7 +310,7 @@ const cards=Array.from({length:N},(_,i)=>{
  put(el,'display','none') // Until render() finds it's in view.
  el.innerHTML=`<div class="drop"></div><div class="drop"></div><div class="lifted"><i></i></div><div class="flip"><div class="face"><i></i></div><div class="back">${photoMeta(p)}</div><div class="shade"></div><div class="shine"></div></div>`
  const [near,far]=el.querySelectorAll('.drop');el._shadow=near;el._shadow2=far;el._lifted=el.querySelector('.lifted');el._cast=el.querySelector('.lifted i');el._flip=el.querySelector('.flip');el._face=el.querySelector('.face');el._photo=el.querySelector('.face i');el._back=el.querySelector('.back')
- el.style.setProperty('--image',`url(${p.card})`)
+ el.style.setProperty('--image',cssUrl(p.card))
  el.style.setProperty('--focus',p.focus)
  stage.append(el)
  return el
@@ -301,6 +332,13 @@ function fetchSmall(p){
   clearTimeout(relayout)
   relayout=setTimeout(resize,50)
  }
+ // With no small copy, the cards show the full photo instead.
+ p.small.onerror=()=>{
+  if(p.card===p.src){console.warn('Photo not found:',p.src);return}
+  p.card=p.src;p.small=null
+  for(const el of [...cards,...copies])if(el&&photos[el._i%M]===p)el.style.setProperty('--image',cssUrl(p.card))
+  fetchSmall(p)
+ }
  p.small.src=p.card
 }
 window.addEventListener('load',()=>photos.forEach(p=>p.ratio||fetchSmall(p)))
@@ -310,6 +348,8 @@ function fetchFull(p){
  if(p.full)return
  p.full=new Image()
  p.full.fetchPriority='low'
+ // With no full photo, the opened one shows the small copy rather than nothing.
+ p.full.onerror=()=>{if(p.src!==p.card){console.warn('Photo not found:',p.src);p.src=p.card}}
  p.full.src=p.src
 }
 if(M<=12)window.addEventListener('load',()=>setTimeout(()=>photos.forEach(fetchFull),300))
@@ -435,7 +475,7 @@ function openVideo(i){
  // Painted like the card, from the image it already has, cropped the same way, so the flight
  // starts with exactly what was tapped and never waits on the photo. The full photo is layered
  // on top and shows as soon as it has loaded.
- frame.style.setProperty('--image',`url(${p.src}),url(${p.card})`)
+ frame.style.setProperty('--image',`${cssUrl(p.src)},${cssUrl(p.card)}`)
  frame.style.setProperty('--focus',p.focus)
  // Mid-flight the layers are already there, and their animations with them.
  if(!flight)frame.innerHTML=`<div class="glow"></div><div class="side front" role="img"></div><div class="side back"><div class="label">${photoMeta(p)}</div></div>`
@@ -733,6 +773,121 @@ function choose(){
 function gatherFan(){
  const d=i=>wrap(i-position+N/2,N)-N/2
  fan.cards=[...chosen].sort((a,b)=>Math.abs(d(a))-Math.abs(d(b))).slice(0,5).sort((a,b)=>d(a)-d(b))
+ held=null
+ fan.cards.forEach((i,k)=>{
+  const o=k-(fan.cards.length-1)/2
+  Object.assign(fanPlace[i],{o,v:0,x:0,y:0,vx:0,vy:0,lift:0,vl:0,tilt:0})
+  // To start with the middle card lies on top, as the carousel had it.
+  fanZ[i]=50-Math.abs(o)*10
+ })
+ fanTop=100
+}
+// The fan's cards can be picked up and moved about. Each eases along the fan to its slot (o, counted
+// from the middle) and back from wherever it was let go (x, y). Carried past a neighbour's slot, a card
+// takes it, and the others close up around it, so the fan stays in order.
+const fanPlace=cards.map(()=>({o:0,v:0,x:0,y:0,vx:0,vy:0,lift:0,vl:0,tilt:0}))
+// Which card lies over which. A card picked up goes on top and stays there when put back, like a card laid
+// on a pile, and no other card's place in the pile changes, so no card ever jumps in front of another.
+const fanZ=cards.map(()=>0)
+let fanTop=100
+// The card being carried: where the pointer has it (tx, ty) and where it is, a step behind (x, y), from the
+// stage's middle. Easing after the pointer smooths out its uneven events; vx, vy are its speed.
+let held=null
+const fanSpot=o=>({x:fan.x+o*cw*.48*fan.scale,y:fan.y+o*o*cw*.05*fan.scale})
+// One step of a spring: w is how quick it is (radians a second), z its damping (1 settles without overshoot).
+function spring(f,k,vk,to,w,z,dt){
+ f[vk]+=((to-f[k])*w*w-2*z*w*f[vk])*dt
+ f[k]+=f[vk]*dt
+}
+const ease=(dt,tau)=>1-Math.exp(-dt/tau)
+function stepFan(dt){
+ let moving=false
+ fan.cards.forEach((i,k)=>{
+  const f=fanPlace[i],carried=held?.i===i,slot=k-(fan.cards.length-1)/2
+  // Along the fan to its slot, gently and with no overshoot, so a card making room never bounces.
+  spring(f,'o','v',slot,11,.95,dt)
+  if(carried){
+   const px=held.x,py=held.y
+   held.x+=(held.tx-held.x)*ease(dt,.03);held.y+=(held.ty-held.y)*ease(dt,.03)
+   held.vx+=((held.x-px)/dt-held.vx)*ease(dt,.06);held.vy+=((held.y-py)/dt-held.vy)*ease(dt,.06)
+   // It leans into the way it's moving, like a card held by its top edge.
+   f.tilt+=(clamp(held.vx*.008,-10,10)-f.tilt)*ease(dt,.09)
+  }else{
+   // Back to its slot from where it was let go, settling with the softest give.
+   spring(f,'x','vx',0,10,.8,dt);spring(f,'y','vy',0,10,.8,dt)
+   f.tilt+=(clamp(f.vx*.004,-6,6)-f.tilt)*ease(dt,.1)
+  }
+  spring(f,'lift','vl',+carried,13,.85,dt)
+  const left=Math.abs(slot-f.o)+Math.abs(f.v)*.1+(carried?1:Math.abs(f.x)+Math.abs(f.y)+(Math.abs(f.vx)+Math.abs(f.vy))*.01+Math.abs(f.tilt))+Math.abs(+carried-f.lift)+Math.abs(f.vl)*.1
+  if(left>.001)moving=true
+  else Object.assign(f,{o:slot,v:0,x:0,y:0,vx:0,vy:0,lift:0,vl:0,tilt:0})
+ })
+ return moving
+}
+// Leaving the fan, or coming back to it, its cards' stacking has to change over between the fan's order
+// (fanZ, which shuffling them changes) and the carousel's. Two cards trading places while one covers the
+// other would flash, so on each frame the stacking is the order that's nearest the one wanted while
+// changing as little as possible where cards overlap: pairs trade places once they're clear of each other,
+// and only if they never come clear does one give way, where they overlap least, as they near the end.
+// They share out the very layers the carousel would give them, so they stack against the title and the
+// other cards just as before. fanLayers is the order on the last frame, top first.
+let fanLayers=null
+const fanUnder=new Set()
+const orders=n=>n<2?[[...Array(n).keys()]]:orders(n-1).flatMap(o=>Array.from({length:n},(_,k)=>[...o.slice(0,k),n-1,...o.slice(k)]))
+function stackFan(){
+ const list=fan.cards.filter(i=>cards[i]._box),n=list.length
+ const done=gatherBack?1-gather:gather
+ // Cards far enough back on the way to Home go under the title, and among those, as when they're settled,
+ // the later card in the page lies on top; the rest by their place in the carousel. Equal layers fall back
+ // to the page's order too. A card only goes under once it reaches the title, or the end is near, so until
+ // then it's free to keep its place in the pile; once under, it stays under.
+ if(!fanLayers)fanUnder.clear()
+ const title=hello.getBoundingClientRect()
+ for(const i of list){
+  if(!(progress<1&&cards[i]._a>CROSS[0])){fanUnder.delete(i);continue}
+  const r=cards[i].getBoundingClientRect()
+  if(done>.85||r.right>title.left&&r.left<title.right&&r.bottom>title.top&&r.top<title.bottom)fanUnder.add(i)
+ }
+ const under=i=>fanUnder.has(i)
+ const byDepth=[...list].sort((p,q)=>under(p)-under(q)||(under(p)?0:cards[q]._depth-cards[p]._depth)||q-p)
+ const byFan=[...list].sort((p,q)=>fanZ[q]-fanZ[p]||q-p)
+ const was=fanLayers?.length===n&&list.every(i=>fanLayers.includes(i))?fanLayers:gatherBack?byFan:byDepth
+ const want=gatherBack?byDepth:byFan
+ const place=o=>Object.fromEntries(o.map((i,k)=>[i,k])),pw=place(was),pt=place(want)
+ // How much of the smaller of two cards the other covers, as they are on the screen, in perspective.
+ const box=Object.fromEntries(list.map(i=>[i,cards[i].getBoundingClientRect()]))
+ const cover=(a,b)=>{
+  const A=box[a],B=box[b]
+  const ox=Math.min(A.right,B.right)-Math.max(A.left,B.left),oy=Math.min(A.bottom,B.bottom)-Math.max(A.top,B.top)
+  return ox>0&&oy>0?ox*oy/Math.min(A.width*A.height,B.width*B.height):0
+ }
+ // How keen it is to reach the order wanted: barely at first, more and more on the way, and enough by the
+ // last stretch that any pair still to trade places does so while moving, not as they land.
+ const urge=.01+3*done**3+160*Math.max(0,done-.75)**2
+ let best=null,lowest=Infinity
+ for(const o of orders(n)){
+  const order=o.map(k=>list[k])
+  // The title lies between the cards in front of it and those behind, so no order can put one behind it
+  // over one in front.
+  if(order.some((i,k)=>k&&under(order[k-1])&&!under(i)))continue
+  const at=place(order)
+  let cost=0
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){
+   const p=list[a],q=list[b],above=at[p]<at[q]
+   if(above!==(pw[p]<pw[q]))cost+=cover(p,q)*10
+   if(above!==(pt[p]<pt[q]))cost+=urge
+  }
+  if(cost<lowest-1e-9){lowest=cost;best=order}
+ }
+ fanLayers=best
+ // Layers from those the carousel gives, each below the last; those under the title count down from it.
+ const tops=byDepth.filter(i=>!under(i)).map(i=>cards[i]._depth)
+ let last=Infinity,k=0,low=8450
+ for(const i of best){
+  const z=under(i)?low--:Math.min(tops[k++],last-1)
+  last=z
+  put(cards[i],'zIndex',z)
+ }
 }
 // Leaving a long Photography page, turns the carousel, out of sight, to the photo in the middle of the
 // view, so the photos on the screen are the ones that fly.
@@ -788,7 +943,7 @@ function render(){
  const gy=progress===1&&!gather?box.y-scrolledBy:clamp(box.y-scrolledBy,-out,out)
  if(far){sx=gx;sy=gy+50;ss=.94}
  const slot=fan.cards.indexOf(i),g=travel(gather,gatherBack,slot<0?0:lag)
- const q=(!main?0:far?1:t)*(1-g),r=photos[j].ratio??RATIO,homeW=Math.min(cw,ch*r),W=lerp(homeW,box.w,q),H=lerp(homeW/r,box.h,q)
+ const q=(!main?0:far?1:t)*(1-g),homeW=Math.min(cw,ch*RATIO),W=lerp(homeW,box.w,q),H=lerp(homeW/RATIO,box.h,q)
  let x=lerp(sx,gx,t),y=lerp(sy,gy,t),s=lerp(far&&!main?1:ss,main?1:Math.min(box.w/cw,box.h/ch)*.9,t),u=far?0:1-t
  let opacity=lerp(so,main?1:0,t),angle=d*9*u
  if(main&&!far){
@@ -802,13 +957,17 @@ function render(){
  }
  // Contact. The fan's cards spread like a hand of cards; the rest fade out, drifting a little toward it.
  if(g){
-  const o=slot-(fan.cards.length-1)/2,far=slot<0
+  const far=slot<0,f=fanPlace[i],o=far?0:f.o
   const gone=smoothstep(Math.min(1,g*2.4)),arc=4*g*(1-g)
-  const dx=(far?.2:1)*((far?fan.x:fan.x+o*cw*.48*fan.scale)-x),dy=(far?.2:1)*((far?fan.y:fan.y+o*o*cw*.05*fan.scale)-y)
+  // A carried card is wherever the pointer has it; the others sit at their slot, plus any way still
+  // to go back from where they were let go.
+  const spot=held?.i===i?held:(p=>({x:p.x+f.x,y:p.y+f.y}))(fanSpot(o))
+  const dx=(far?.2:1)*((far?fan.x:spot.x)-x),dy=(far?.2:1)*((far?fan.y:spot.y)-y)
   // They swing round on the way as they do to Photography.
   x+=dx*g-(far?0:dy*SWING*arc);y+=dy*g+(far?0:dx*SWING*arc)
-  s=far?s*(1-.1*gone):lerp(s,fan.scale,g)*(1-.05*arc)
-  angle=lerp(angle,far?angle:o*8,g)
+  // Picked up, a card grows a little, straightens, and leans the way it's moved.
+  s=far?s*(1-.1*gone):lerp(s,fan.scale*(1+.06*f.lift),g)*(1-.05*arc)
+  angle=lerp(angle,far?angle:o*8*(1-.7*f.lift)+f.tilt,g)
   opacity=far?opacity*(1-gone):lerp(opacity,1,g)
   u*=1-g
  }
@@ -817,7 +976,7 @@ function render(){
  const reach=h/2+Math.max(ch,H)+(progress===1&&!gather?h:0)
  const visible=opacity>0&&Math.abs(y-top)<reach
  show(el,visible)
- if(!visible)return 1
+ if(!visible){el._box=null;return 1}
  el._shape=[W,H,lerp(15,RADIUS,q),q]
  const whole=shapeCard(el,photos[j],...el._shape)
  put(el._back,'fontSize',Math.min(W,H)*.12+'px')
@@ -833,7 +992,10 @@ function render(){
  // A card being turned over in the grid lifts above its neighbours.
  // The order stays the carousel's for the whole of a flight, so no card jumps in front of another.
  const depth=10000-Math.round(a*1000)+(i===front?1:0)
- put(el,'zIndex',progress===1&&!gather?10000+(Math.sin(flips[i].a*Math.PI/180)||flips[i].x?500:0):progress<1&&a>CROSS[0]?Math.min(8450,depth):depth)
+ // In the fan, the cards lie in the order they were last picked up (fanZ).
+ // On the way to or from the fan its cards are stacked by stackFan(), once all are in place.
+ el._depth=depth;el._box=true
+ if(!(gather>0&&gather<1&&slot>=0))put(el,'zIndex',gather===1&&slot>=0?10000+fanZ[i]:progress===1&&!gather?10000+(Math.sin(flips[i].a*Math.PI/180)||flips[i].x?500:0):progress<1&&a>CROSS[0]?Math.min(8450,depth):depth)
  put(el,'pointerEvents',opacity<.1?'none':'auto')
  const {a:fa,x:fx}=flips[i],sin=Math.sin(fa*Math.PI/180)
  // lift peaks edge-on: the card rises toward the viewer, tips back a little and twists slightly
@@ -876,6 +1038,7 @@ function render(){
  put(el._back,'visibility',back?'visible':'hidden')
  return Math.max(t,g)
  })
+ if(gather>0&&gather<1)stackFan();else fanLayers=null
  // The title sits at depth a=1.5, so a card used to jump in front of or behind the words in
  // one frame. Instead a copy of the card, drawn just above the title, fades in across CROSS as
  // the card comes forward (and out as it recedes); the swap happens while the copy is opaque.
@@ -982,6 +1145,7 @@ function animate(now){
  changed=true
  }
  }
+ if(gather&&stepFan(dt))changed=true
  updateTheme(dt)
  updateThumb(dt)
  }
@@ -995,6 +1159,7 @@ const SECTIONS=['home','photography','contact']
 function changeMode(m){
  const mode0=mode
  dragging=false
+ if(held){const f=fanPlace[held.i],at=fanSpot(f.o);f.x=held.x-at.x;f.y=held.y-at.y;held=null}
  target=null
  lastInteraction=-Infinity
  if(!gather&&progress===0)choose()
@@ -1617,7 +1782,28 @@ stage.addEventListener('pointermove',e=>{
  }
  const dx=startX-e.clientX,dy=startY-e.clientY
  if(!moved&&Math.hypot(dx,dy)<4)return
- if(mode===2){moved=true;return}
+ if(mode===2){
+  moved=true
+  // Carrying one of the fan's cards: it follows the pointer, and takes the slot it's over.
+  if(selected<0||gather!==1||!fan.cards.includes(selected))return
+  if(!held){
+   const el=cards[selected]
+   // It starts from where it lies and eases onto the pointer, so the pick-up never jumps.
+   held={i:selected,x0:el._x,y0:el._y,x:el._x,y:el._y,vx:0,vy:0}
+   fanZ[selected]=++fanTop
+   hover(-1)
+  }
+  held.tx=held.x0-dx;held.ty=held.y0-dy
+  // It takes a neighbour's slot only once well past the halfway point between them, so a card held
+  // near the line doesn't send the others back and forth.
+  const n=fan.cards.length,was=fan.cards.indexOf(selected),at=(held.tx-fan.x)/(cw*.48*fan.scale)+(n-1)/2
+  if(Math.abs(at-was)>.62){
+   const k=clamp(Math.round(at),0,n-1)
+   if(k!==was){fan.cards.splice(was,1);fan.cards.splice(k,0,selected)}
+  }
+  // animate() moves it on the next frame, so the pointer's events, however many, never outpace the screen.
+  return
+ }
  if(!axis)axis=Math.abs(dx)>Math.abs(dy)?'x':'y'
  moved=true
  const distance=axis==='x'?dx:dy
@@ -1634,6 +1820,13 @@ function release(e,cancelled=false){
  if(stage.hasPointerCapture(pointerId))stage.releasePointerCapture(pointerId)
  pointerId=null
  if(mode===2){
+ if(held){
+  // Let go, the card heads back to its slot from where it is, carried on a little by a throw.
+  const f=fanPlace[held.i],at=fanSpot(f.o)
+  Object.assign(f,{x:held.x-at.x,y:held.y-at.y,vx:clamp(held.vx*.35,-1200,1200),vy:clamp(held.vy*.35,-1200,1200)})
+  held=null
+  return
+ }
  if(!moved&&!cancelled&&selected>=0)openVideo(selected)
  return
  }
