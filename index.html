@@ -233,7 +233,7 @@ h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-backgr
     <div class="foot">
      <button id="send"><svg class="plane" viewBox="0 0 18 18" aria-hidden="true"><path d="M17 2.2 1 7l6.6 3z"/><path d="M17 2.2 7.6 10l1.6 6.6z" opacity=".6"/></svg><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.8l3.6 3.7L14.5 5" pathLength="1"/></svg><b>Send</b><b aria-hidden="true">Sent</b></button>
      <span role="status"></span>
-     <input class="trap" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
+     <input class="trap" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
     </div>
    </form>
   </section>
@@ -249,9 +249,11 @@ h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-backgr
 </div>
 <script>
 const stage=document.querySelector('#stage')
-// Contact's form. SEND_TO is where messages go: the link a form service such as Formspree gives you, like
-// https://formspree.io/f/abcdwxyz. Until it's filled in, nothing can be sent, and the form says so.
-const SEND_TO=''
+// Contact's form. SEND_TO is where messages go. FormSubmit forwards them to the email at the end, with no account:
+// the first message sent from the live site asks that inbox to activate the form, and after that each one
+// arrives as an email you can reply to. Once activated, FormSubmit gives you a random string to use in place of
+// the address, so it isn't visible in the page source.
+const SEND_TO='https://formsubmit.co/ajax/editorpetereap@gmail.com'
 // The photos, in order. Add, remove or rearrange lines here and every section follows, from one photo to
 // hundreds, landscape, portrait, square or panorama.
 //
@@ -2527,7 +2529,13 @@ form.addEventListener('submit',async e=>{
  const preview=!SEND_TO&&location.protocol==='file:'
  if(preview)await pause(600)
  else try{
-  if(SEND_TO)sent=(await fetch(SEND_TO,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:AbortSignal.timeout(15000)})).ok
+  if(SEND_TO){
+   const extras={_subject:'New message from your website',_template:'table'}
+   const reply=await fetch(SEND_TO,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(form)),...extras}),signal:AbortSignal.timeout(15000)})
+   // FormSubmit answers 200 even when it didn't deliver, saying so in its success field.
+   const answer=await reply.json().catch(()=>({}))
+   sent=reply.ok&&String(answer.success)!=='false'
+  }
  }catch{}
  if(!sent&&!preview){
   // What was written stays, to try again.
