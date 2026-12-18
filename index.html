@@ -221,7 +221,7 @@ h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-backgr
   <!-- The front: put your own details here. -->
   <section class="leaf" id="front" aria-label="Business card">
    <canvas></canvas>
-   <div class="menu"><strong class="who">Peter Eap</strong><button class="pill" type="button" data-turn>Message me</button></div>
+   <div class="menu"><strong class="who">Peter Eap</strong><button class="pill" type="button" data-copy aria-live="polite">Message me</button></div>
   </section>
   <section class="leaf" id="back" aria-label="Write a message" inert>
    <canvas></canvas>
@@ -233,7 +233,7 @@ h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-backgr
     <div class="foot">
      <button id="send"><svg class="plane" viewBox="0 0 18 18" aria-hidden="true"><path d="M17 2.2 1 7l6.6 3z"/><path d="M17 2.2 7.6 10l1.6 6.6z" opacity=".6"/></svg><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.8l3.6 3.7L14.5 5" pathLength="1"/></svg><b>Send</b><b aria-hidden="true">Sent</b></button>
      <span role="status"></span>
-     <input class="trap" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+     <input class="trap" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
     </div>
    </form>
   </section>
@@ -249,11 +249,9 @@ h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-backgr
 </div>
 <script>
 const stage=document.querySelector('#stage')
-// Contact's form. SEND_TO is where messages go. FormSubmit forwards them to the email at the end, with no account:
-// the first message sent from the live site asks that inbox to activate the form, and after that each one
-// arrives as an email you can reply to. Once activated, FormSubmit gives you a random string to use in place of
-// the address, so it isn't visible in the page source.
-const SEND_TO='https://formsubmit.co/ajax/editorpetereap@gmail.com'
+// Contact's form. SEND_TO is where messages go: the link a form service such as Formspree gives you, like
+// https://formspree.io/f/abcdwxyz. Until it's filled in, nothing can be sent, and the form says so.
+const SEND_TO=''
 // The photos, in order. Add, remove or rearrange lines here and every section follows, from one photo to
 // hundreds, landscape, portrait, square or panorama.
 //
@@ -2189,7 +2187,28 @@ function settle(to,focus){
 const firstField=()=>matchMedia('(hover:hover)').matches?form.elements.name:null
 const turnOver=(way=1)=>settle(a.to+180*way,onBack()?front.querySelector('[data-turn]'):firstField())
 
+// "Message me" copies this address for people to paste into their own email. While it's set, the card stays
+// face up, as the form on its back isn't connected to anything. Set it to '' to bring the form back.
+const EMAIL='editorpetereap@gmail.com'
+async function copyEmail(b){
+ let copied=false
+ try{await navigator.clipboard.writeText(EMAIL);copied=true}catch{
+  // Older browsers: copy through a hidden field instead.
+  const t=document.createElement('textarea')
+  t.value=EMAIL;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0'
+  document.body.append(t);t.select()
+  try{copied=document.execCommand('copy')}catch{}
+  t.remove()
+ }
+ // Keep the button's width, so the card doesn't shift as the words change.
+ b.style.minWidth=b.offsetWidth+'px'
+ b.textContent=copied?'Email copied':EMAIL
+ clearTimeout(b._reset)
+ b._reset=setTimeout(()=>{b.textContent='Message me';b.style.minWidth=''},copied?1800:6000)
+}
+for(const b of document.querySelectorAll('[data-copy]')){b.title=EMAIL;b.addEventListener('click',()=>copyEmail(b))}
 card.addEventListener('pointerdown',e=>{
+ if(EMAIL)return
  if(drag||e.button||e.target.closest('button,input,textarea,label,a'))return
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,from:a.p,rest:a.to,moved:false,writing:fields.includes(document.activeElement)}
  card.setPointerCapture(e.pointerId)
@@ -2529,13 +2548,7 @@ form.addEventListener('submit',async e=>{
  const preview=!SEND_TO&&location.protocol==='file:'
  if(preview)await pause(600)
  else try{
-  if(SEND_TO){
-   const extras={_subject:'New message from your website',_template:'table'}
-   const reply=await fetch(SEND_TO,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(form)),...extras}),signal:AbortSignal.timeout(15000)})
-   // FormSubmit answers 200 even when it didn't deliver, saying so in its success field.
-   const answer=await reply.json().catch(()=>({}))
-   sent=reply.ok&&String(answer.success)!=='false'
-  }
+  if(SEND_TO)sent=(await fetch(SEND_TO,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:AbortSignal.timeout(15000)})).ok
  }catch{}
  if(!sent&&!preview){
   // What was written stays, to try again.
