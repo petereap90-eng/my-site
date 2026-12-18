@@ -698,6 +698,8 @@ function arrange(W,H){
 function makeCopy(el){
  const c=document.createElement('div')
  c._i=el._i
+ c.className=el.className
+ put(c,'opacity',0)
  c.innerHTML='<div class="drop"></div><div class="drop"></div><div class="face"><i></i></div>'
  c._photo=c.querySelector('i');c._flip=c.querySelector('.face');[c._shadow,c._shadow2]=c.querySelectorAll('.drop')
  c.style.pointerEvents='none'
@@ -750,7 +752,7 @@ function put(el,k,v){
  else el.style[k]=v
 }
 function mirror(copy,el,opacity){
- copy.className=el.className
+ if(copy.className!==el.className)copy.className=el.className
  copy.style.transform=el.style.transform
  const [W,H,radius,q]=el._shape
  shapeCard(copy,photos[el._i%M],W,H,radius,q)
@@ -924,8 +926,7 @@ function render(){
  if(progress===0)scrolledBy=0
  const top=stage.scrollTop
  main.classList.toggle('scrolled',mode===1&&top+scrolledBy>4)
- // The front card. Half way between two cards their rounded layers tie, so this one gets an extra
- // layer: the swap then happens exactly when the crossfade copies swap below, not a frame early.
+ // Break halfway ties in the same direction as the crossfade below.
  const front=wrap(Math.floor(position)+(position-Math.floor(position)<.5?0:1),N)
  const blends=cards.map((el,i)=>{
  const d=wrap(i-position+N/2,N)-N/2,a=Math.abs(d),lag=Math.min(a/6,1)
@@ -999,7 +1000,12 @@ function render(){
  // the card in front of the words.
  // A card being turned over in the grid lifts above its neighbours.
  // The order stays the carousel's for the whole of a flight, so no card jumps in front of another.
- const depth=10000-Math.round(a*1000)+(i===front?1:0)
+ // On Home only the order matters. Keep the same layers between crossings
+ // instead of changing every visible card's stacking index on every frame.
+ const rank=i===front?0:Math.max(1,Math.floor(a*2))
+ const depth=progress===0&&!gather
+  ?(a>CROSS[0]?8450:10000)-rank
+  :10000-Math.round(a*1000)+(i===front?1:0)
  // In the fan, the cards lie in the order they were last picked up (fanZ).
  // On the way to or from the fan its cards are stacked by stackFan(), once all are in place.
  el._depth=depth;el._box=true
@@ -1057,7 +1063,7 @@ function render(){
  const a=el._a
  if(a<=CROSS[0]||a>=CROSS[1])return
  covered[i]=smooth((CROSS[1]-a)/(CROSS[1]-CROSS[0]))
- z[i]=8501+Math.round((CROSS[1]-a)*100)
+ z[i]=a<1.5?8502:8501
  })
  if(progress<1){
  const f=position-Math.floor(position)
@@ -1076,6 +1082,10 @@ function render(){
  if(covered[i]>0&&shown){
  mirror(c,el,covered[i]*el._s.opacity)
  put(c,'zIndex',z[i])
+ }else if(shown&&progress===0&&!gather&&el._a<3&&!c._ready){
+ // Size the duplicate before its first visible frame, not during the fade.
+ mirror(c,el,0)
+ c._ready=true
  }else put(c,'opacity',0)
  }
  if(shown)put(el,'--drop',el._drop*(1-covered[i]))
