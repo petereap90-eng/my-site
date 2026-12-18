@@ -94,6 +94,7 @@ h2{z-index:0}
 /* Between the two sections only the titles trade places; the cards fly from one layout to the other. */
 /* The old words go quickly, and the new ones wait for them to clear. */
 h1,h2{--wait:.16s;transition:transform .8s cubic-bezier(.2,.8,.2,1) var(--wait),opacity .5s var(--wait),visibility 0s var(--wait)}
+h1.from-photography{--wait:.42s}
 h1.off,h2.off{transition:transform .5s ease-out,opacity .22s,visibility 0s .22s}
 /* Contact's card is thrown in as the photos clear the way. It leaves all at once. */
 #details.off{transition:opacity .22s,visibility 0s .22s}
@@ -1204,6 +1205,7 @@ function changeMode(m){
  mode=m
  segments.forEach((b,i)=>b.classList.toggle('active',i===m))
  knob.target=m
+ hello.parentNode.classList.toggle('from-photography',mode0===1&&m===0)
  hello.parentNode.classList.toggle('off',m!==0)
  photography.parentNode.classList.toggle('off',m!==1)
  contactTitle.parentNode.classList.toggle('off',m!==2)
