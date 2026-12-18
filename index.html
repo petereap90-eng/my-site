@@ -1100,7 +1100,7 @@ function animate(now){
  // Slightly underdamped spring, so the card wobbles a touch as it settles.
  // Gently underdamped, so a card settles onto its side with a soft wobble.
  flips.forEach((f,i)=>{
- if(flipping?.i===i)return
+ if(flipping?.i===i||(f.a===f.target&&!f.v&&!f.x&&!f.vx))return
  f.v+=((f.target-f.a)*90-15*f.v)*dt
  f.a+=f.v*dt
  f.vx+=(-f.x*90-15*f.vx)*dt
@@ -1109,11 +1109,13 @@ function animate(now){
  else if(f.a!==f.target||f.x){f.a=f.target;f.v=f.x=f.vx=0;changed=true}
  })
  tilts.forEach(t=>{
+ if(t.x===t.tx&&t.y===t.ty&&!t.vx&&!t.vy)return
  t.vx+=((t.tx-t.x)*170-14*t.vx)*dt
  t.vy+=((t.ty-t.y)*170-14*t.vy)*dt
  t.x+=t.vx*dt
  t.y+=t.vy*dt
  if(Math.abs(t.tx-t.x)+Math.abs(t.ty-t.y)+Math.abs(t.vx)+Math.abs(t.vy)>.01)changed=true
+ else{t.x=t.tx;t.y=t.ty;t.vx=t.vy=0;changed=true}
  })
  const cruising=mode===0&&!dragging&&!player.classList.contains('open')&&now-lastInteraction>RESUME*1000
  if(cruising){
@@ -1157,6 +1159,8 @@ function animate(now){
  updateTheme(dt)
  updateThumb(dt)
  }
+ // Only the final spring position is visible. Advance the light by the whole frame.
+ glass?.draw(elapsed)
  drawTheme()
  if(changed)render()
  requestAnimationFrame(animate)
@@ -1246,7 +1250,6 @@ function updateThumb(dt){
  // Where it has got to, so it can be picked up mid-glide.
  if(!drag)k.p=positionAt(k.left.x)
  }
- glass?.draw(dt)
 }
 // LIGHT AND DARK
 // Everything here follows one number, theme.k: where the switch's pill is, from 0 (light) to 1 (dark).
