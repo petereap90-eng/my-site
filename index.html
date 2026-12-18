@@ -513,7 +513,7 @@ let lastTime=performance.now()
 // It holds while a video plays.
 const CRUISE=.3,RESUME=1.5
 let lastInteraction=-Infinity
-let w,h,cw,ch,fit
+let w,h,cw,ch,fit,layoutScale=1
 // Hover tilt per card: x/y is the current rotation, tx/ty where the mouse wants it.
 const tilts=cards.map(()=>({x:0,y:0,vx:0,vy:0,tx:0,ty:0}))
 let hovered=-1
@@ -594,24 +594,25 @@ function placeTitle(){
  // Turned on its side, the line's height is the width it takes up, and the tails of its letters hang past it.
  const left=clamp(w*.02,8,32),across=photography.offsetHeight,end=left+across+F*.14
  photography.style.transform=`translate(${left+across/2}px,${h/2}px) translate(-50%,-50%) rotate(-90deg)`
- const space=24
+ const space=24*layoutScale
  const block=arrange(w-end-space*1.5,h-2*space)
  // "Contact" matches it, standing in the same place.
  contactTitle.parentNode.style.fontSize=F+'px'
  contactTitle.parentNode.style.top=stage.offsetTop+'px'
  contactTitle.style.transform=photography.style.transform
- // Contact's fan of photos and its card share the space beside the title: side by side, the card's edge over
- // the nearest photo, or on a narrow screen one above the other.
+ // Leave room for tilted photos on laptops without moving the wide or stacked layouts.
  const beside=w-end>620,area=w-end,count=Math.min(5,M)
+ const compact=beside?smooth((w-900)/200)*smooth((1950-w)/250):0
  let cardWide
  if(beside){
-  const W=area*.56,x=end+area*.02
+  const W=area*lerp(.56,.49,compact),x=end+area*.02
   cardWide=contactCard.layCard(x+W/2,stage.offsetTop+h/2,W,h*.92)
   // Upright it's narrower, and moves over to the title.
   if(cardWide<W-1)contactCard.layCard(x+Math.max(0,(W-cardWide)/4)+cardWide/2,stage.offsetTop+h/2,W,h*.92)
  }else contactCard.layCard(end+area/2-4,stage.offsetTop+h*.665,area*.9,h*.64)
- fan.scale=Math.min(1,area*(beside?.46:.94)/(cw*(1.35+.48*(count-1))),h*(beside?.62:.24)/ch)
- fan.x=end+area*(beside?.75:.5)-w/2-(beside?0:4);fan.y=beside?0:-h*.34
+ const fanWidth=beside?lerp(.46,.42,compact):.94
+ fan.scale=Math.min(1,area*fanWidth/(cw*(1.35+.48*(count-1))),h*(beside?.62:.24)/ch)
+ fan.x=end+area*(beside?lerp(.75,.765,compact):.5)-w/2-(beside?0:4);fan.y=beside?0:-h*.34
  // The photos stay centred under the switch where there's room, and otherwise in the space beside the title.
  const middle=end+space*.75+block.width/2>w/2?end/2:0,top=scrolls?space-h/2:-block.height/2
  for(const p of photos){p.box.x+=middle;p.box.y+=top}
@@ -624,7 +625,7 @@ function placeTitle(){
 // a row share a height, so a landscape one is wider than a portrait. Returns the size of the whole block.
 function arrange(W,H){
  const shape=photos.map(p=>p.ratio??RATIO)
- const gap=w<520?10:clamp(w*.016,14,26),tallest=400,good=clamp(w*.18,135,250),least=good*(w<520?.85:.7)
+ const gap=w<520?10:clamp(w*.016,14,26)*layoutScale,tallest=400*layoutScale,good=clamp(w*.18,135,250*layoutScale),least=good*(w<520?.85:.7)
  const sums=[0]
  for(const s of shape)sums.push(sums.at(-1)+s)
  const sum=(a,b)=>sums[b]-sums[a]
@@ -760,7 +761,10 @@ function mirror(copy,el,opacity){
 function resize(){
  // The stage runs to the bottom of the page; the layouts keep 26px clear of it.
  w=stage.offsetWidth;h=stage.offsetHeight-26
- cw=ruler.offsetWidth;ch=ruler.offsetHeight
+ // Scale the carousel and gallery together in shorter laptop windows.
+ const laptop=clamp((w-900)/300,0,1)*clamp((2100-w)/400,0,1)
+ layoutScale=lerp(1,clamp(h/930,.72,1),laptop)
+ cw=ruler.offsetWidth*layoutScale;ch=ruler.offsetHeight*layoutScale
  fit=Math.min(1,h/(ch*1.3),w/(cw*1.3))
  placeTitle()
  render()
