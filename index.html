@@ -6,6 +6,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><title>Peter Eap</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" as="image" href="images/DSCF0264-v2-card.webp" fetchpriority="high">
 <link rel="preload" href="fonts/GeistSerif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch{}</script>
 <style>
@@ -95,15 +96,15 @@ nav.gl button{color:transparent}
 #close{position:absolute;z-index:1;top:20px;right:20px;width:42px;height:42px;padding:0;background:white;color:#222;font-size:22px;line-height:1}
 h2{z-index:0}
 /* Between the two sections only the titles trade places; the cards fly from one layout to the other. */
-/* The old words go quickly, and the new ones wait for them to clear. */
-h1,h2{--wait:.16s;transition:transform .8s cubic-bezier(.2,.8,.2,1) var(--wait),opacity .5s var(--wait),visibility 0s var(--wait)}
-h1.from-photography{--wait:.78s;transition:transform .72s cubic-bezier(.22,.68,.28,1) var(--wait),opacity .6s ease-in-out var(--wait),visibility 0s var(--wait)}
-h1.off,h2.off{transition:transform .5s ease-out,opacity .22s,visibility 0s .22s}
-/* Contact's card is thrown in as the photos clear the way. It leaves all at once. */
-#details.off{transition:opacity .22s,visibility 0s .22s}
-h1.off,h2.off,#details.off{opacity:0;visibility:hidden}
-h1.off{transform:translateY(-70px)}
-h2.off{transform:translateY(70px)}
+/* Each heading passes through a short mask instead of dissolving. */
+h1,h2{letter-spacing:-.028em;transition:transform .86s cubic-bezier(.22,.7,.25,1) .36s}
+h1 span,h2 span{clip-path:inset(-35% -14% -35% -14%);transition:clip-path .86s cubic-bezier(.22,.7,.25,1) .36s}
+h1.off,h2.off{transition:transform .36s ease-in,visibility 0s .36s;visibility:hidden}
+h1.off span,h2.off span{clip-path:inset(-35% -14% 135% -14%);transition:clip-path .36s ease-in}
+h1.off{transform:translateY(-.18em)}
+h2.off{transform:translateX(-.2em)}
+#details.off{opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s}
+@media(prefers-reduced-motion:reduce){h1 span,h2 span{transition:none}}
 /* Contact's card, beside the fan of photos, or under it on a narrow screen. layCard() places it. In the air it
    passes over everything, the switches too. */
 #details{position:absolute;z-index:101;font-style:normal;pointer-events:none}
@@ -202,6 +203,31 @@ html.dark{--page:#0e0d0c;--page0:#0e0d0c00;--ink:#edeae4;--paper:#23211f;--blank
 /* While the wave passes, the titles are filled with it. The padding, which takes up no room, is so the
    fill reaches the tails of the letters. */
 h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-background-clip:text;background-clip:text}
+nav button{letter-spacing:-.015em}
+.photo-meta{line-height:1.32;letter-spacing:.025em}
+.photo-meta .camera{text-wrap:balance;line-height:1.12}
+.card .drop{box-shadow:0 15px 35px rgb(0 0 0/var(--cast)),0 3px 7px rgb(0 0 0/var(--cast2))}
+#player{overflow:hidden;background:transparent;padding:58px 14px 88px}
+#player::before{background:#0b0a09df}
+#player #frame.photo{width:min(var(--most),100%,(100dvh - 146px)*var(--ratio))}
+#player.gallery #frame{touch-action:pan-y pinch-zoom}
+#viewerBar{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(96%,840px);align-items:center;justify-content:center;gap:12px;color:white;text-align:center}
+#player.ready #viewerBar{display:flex}
+#viewerBar button{background:#ffffff21;color:white;width:44px;height:44px;padding:0;font-size:24px;flex:none}
+#caption{font:500 14px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.01em;text-wrap:balance;max-height:66px;overflow:auto;font-variant-numeric:tabular-nums}
+#caption small{display:block;color:#dbd9d5;font-size:12px;letter-spacing:.03em}
+#close{top:8px;right:12px}
+#viewerBar button:hover{background:#ffffff40}
+@media(prefers-reduced-motion:no-preference){
+ #viewerBar button:active,#close:active,#card .pill:active{scale:.96}
+ #viewerBar button,#close,#card .pill{transition:scale .14s,background-color .2s,opacity .2s}
+}
+@media(prefers-reduced-motion:no-preference){
+ .card .drop{transition:filter .15s}
+ @media(hover:hover){#stage.grid .card:hover .drop{filter:drop-shadow(0 4px 5px #0003)}}
+ #stage.grid .card:active .drop{filter:opacity(.62)}
+}
+@media(max-height:400px){#caption small{display:none}#player{padding:6px 62px 56px}#player #frame.photo{width:min(var(--most),100%,(100dvh - 62px)*var(--ratio))}#viewerBar{bottom:5px}}
 </style>
 </head>
 <body>
@@ -249,6 +275,11 @@ h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-backgr
 <div id="player" role="dialog" aria-modal="true" aria-label="Photo">
 <button id="close" aria-label="Close">×</button>
 <div id="frame"></div>
+<div id="viewerBar">
+ <button id="prevPhoto" aria-label="Previous photo">‹</button>
+ <div id="caption" aria-live="polite"></div>
+ <button id="nextPhoto" aria-label="Next photo">›</button>
+</div>
 </div>
 <script>
 const stage=document.querySelector('#stage')
@@ -277,10 +308,6 @@ const photos=[
  {file:'DSCF0596-v2',size:[2048,1365],focus:'100% 50%',camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1250s',iso:'ISO 500'},
  {file:'DSCF0516-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1000s',iso:'ISO 500'},
  {file:'DSCF0756-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1250s',iso:'ISO 500'},
- {file:'DSCF0272',size:[2048,1366],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/400s',iso:'ISO 500'},
- {file:'DSCF0274',size:[2048,1403],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/400s',iso:'ISO 500'},
- {file:'DSCF0273',size:[2048,1366],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/400s',iso:'ISO 500'},
- {file:'DSCF0769',size:[2048,1348],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/4',shutter:'1/320s',iso:'ISO 500'},
 ].filter(p=>p&&(p.file||p.src)).map(p=>{
  // Forgiving of how a line is written: a name with or without its folder or extension, a focus in words,
  // a size that isn't two numbers (then measured instead).
@@ -469,6 +496,82 @@ function settle(){
  frame.innerHTML=''
  player.classList.remove('closing')
 }
+const caption=document.querySelector('#caption'),prevPhoto=document.querySelector('#prevPhoto'),nextPhoto=document.querySelector('#nextPhoto')
+let returnFocus,swipe,slide,departing
+// Browsing never turns a card that was left face down in the grid.
+function availableShots(){
+ if(mode!==1)return photos
+ return photos.filter(p=>{
+  const i=chosen[photos.indexOf(p)],f=flips[i]
+  return i===openCard||(!f.x&&f.a===f.target&&f.target%360===0)
+ })
+}
+function describeMedia(p){
+ const list=availableShots(),index=list.indexOf(p)
+ const browse=mode!==2&&list.length>1
+ player.classList.toggle('gallery',browse)
+ prevPhoto.hidden=nextPhoto.hidden=!browse
+ const title='Photo '+(index+1)+' of '+list.length
+ const info=document.createElement('small');info.textContent=[p.camera,p.lens,p.aperture,p.shutter,p.iso].filter(Boolean).join(' · ')
+ caption.replaceChildren(title,info)
+ player.setAttribute('aria-label',title)
+ frame.querySelector('.front').setAttribute('aria-label',title)
+ if(browse)for(const n of [-1,1])fetchFull(list[wrap(index+n,list.length)])
+}
+function finishSlide(){
+ if(slide){slide.onfinish=null;slide.cancel();slide=null}
+ departing?.remove();departing=null
+}
+function browsePhoto(direction){
+ if(!player.classList.contains('ready')||!player.classList.contains('gallery'))return
+ finishSlide()
+ const list=availableShots()
+ if(list.length<2)return
+ const p=list[wrap(list.indexOf(photos[openCard%M])+direction,list.length)]
+ const i=chosen[photos.indexOf(p)]
+ if(!calm.matches){
+  const r=frame.getBoundingClientRect()
+  departing=frame.cloneNode(true)
+  departing.removeAttribute('id')
+  departing.setAttribute('aria-hidden','true')
+  Object.assign(departing.style,{position:'absolute',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',borderRadius:'15px',background:'var(--blank) var(--focus) / cover no-repeat',backgroundImage:'var(--image)',pointerEvents:'none'})
+  departing.replaceChildren()
+  player.append(departing)
+ }
+ cards[openCard].classList.remove('away')
+ openCard=i
+ cards[i].classList.add('away')
+ if(mode===0){position=i;target=null;velocity=0}
+ else{
+  if(scrolls)stage.scrollTop=clamp(p.box.y,0,stage.scrollHeight-stage.clientHeight)
+ }
+ render()
+ setMedia(p)
+ frame.querySelector('.label').innerHTML=photoMeta(p)
+ describeMedia(p)
+ if(departing){
+  const opts={duration:340,easing:'cubic-bezier(.22,.68,.28,1)'}
+  const dist=direction*(innerWidth+24)
+  departing.animate([{transform:'none'},{transform:'translateX('+(-dist)+'px)'}],opts)
+  slide=frame.animate([{transform:'translateX('+dist+'px)'},{transform:'none'}],opts)
+  slide.onfinish=finishSlide
+ }
+}
+prevPhoto.onclick=()=>browsePhoto(-1)
+nextPhoto.onclick=()=>browsePhoto(1)
+frame.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary){swipe=null;return}
+ if(!player.classList.contains('gallery')||!player.classList.contains('ready'))return
+ swipe={id:e.pointerId,x:e.clientX,y:e.clientY}
+ frame.setPointerCapture(e.pointerId)
+})
+frame.addEventListener('pointercancel',()=>swipe=null)
+frame.addEventListener('pointerup',e=>{
+ if(swipe?.id!==e.pointerId)return
+ const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y
+ swipe=null
+ if(Math.abs(dx)>Math.max(40,Math.abs(dy)*1.4))browsePhoto(dx<0?1:-1)
+})
 function openVideo(i){
  // Mid-flight home, only the same card can be caught and brought back.
  settle()
@@ -476,23 +579,37 @@ function openVideo(i){
  const p=photos[i%M]
  openCard=i
  frame.classList.add('photo')
+ setMedia(p)
+ presentPhoto(i,p)
+}
+function setMedia(p){
  fetchFull(p)
  const ratio=p.ratio??2/3
  frame.style.setProperty('--ratio',ratio)
- frame.style.setProperty('--most',(ratio<1?560:960)+'px')
+ frame.style.setProperty('--most',Math.min(2048,p.size?.[0]||2048)+'px')
  // Painted like the card, from the image it already has, cropped the same way, so the flight
  // starts with exactly what was tapped and never waits on the photo. The full photo is layered
  // on top and shows as soon as it has loaded.
  frame.style.setProperty('--image',`${cssUrl(p.src)},${cssUrl(p.card)}`)
  frame.style.setProperty('--focus',p.focus)
+}
+function presentPhoto(i,p){
  // Mid-flight the layers are already there, and their animations with them.
  if(!flight)frame.innerHTML=`<div class="glow"></div><div class="side front" role="img"></div><div class="side back"><div class="label">${photoMeta(p)}</div></div>`
  player.classList.remove('closing')
  player.classList.add('open')
- fly(i,false,landed)
+ returnFocus=document.activeElement
+ main.inert=true
+ document.querySelector('#close').focus({preventScroll:true})
+ describeMedia(p)
+ fly(i,false,()=>{landed();player.classList.add('ready')})
 }
 function closeVideo(){
  if(!player.classList.contains('open'))return
+ swipe=null;finishSlide()
+ player.classList.remove('ready')
+ main.inert=false
+ returnFocus?.focus({preventScroll:true})
  const i=openCard
  player.classList.remove('open')
  player.classList.add('closing')
@@ -581,14 +698,14 @@ let homeDrop=0,carouselDrop=0
 const fan={x:0,y:0,scale:1,cards:[]}
 function placeTitle(){
  // "Hello." stands at the top of Home.
- homeDrop=clamp(h*.055,28,56)
+ homeDrop=clamp(h*.05,24,50)
  const h1=hello.parentNode
  h1.style.fontSize='100px'
  h1.style.fontSize=Math.min((w-32)/(hello.offsetWidth/100),h*.39,320)*HELLO_SIZE+'px'
  hello.style.transform=`translate(${w/2}px,${hello.offsetHeight/2+homeDrop}px) translate(-50%,-50%)`
  // Leave the same space between the word and the front photo as between the switch and the word. The
  // letters fill .03 to .81 of the type size; the photo is measured a little above centre, as it drifts.
- const H=parseFloat(h1.style.fontSize),above=homeDrop+H*.03
+ const H=parseFloat(h1.style.fontSize),above=homeDrop+H*.045
  carouselDrop=Math.max(homeDrop,homeDrop+H*.81+above+Math.min(h*.17,ch*.3)*.25-(h-ch*fit)/2)
  // "Photography" fills the stage's height, unless that would crowd a narrow screen.
  const h2=photography.parentNode
@@ -785,6 +902,7 @@ function choose(){
 }
 // The fan takes the photos nearest the front of the carousel, in the carousel's order.
 function gatherFan(){
+ fan.fromGrid=progress===1
  const d=i=>wrap(i-position+N/2,N)-N/2
  fan.cards=[...chosen].sort((a,b)=>Math.abs(d(a))-Math.abs(d(b))).slice(0,5).sort((a,b)=>d(a)-d(b))
  held=null
@@ -927,6 +1045,7 @@ stage.addEventListener('scroll',()=>{scrollMoved=true})
 const RADIUS=13
 function render(){
  setScroll()
+ stage.classList.toggle('grid',mode===1&&progress===1&&!gather)
  if(progress===0)scrolledBy=0
  const top=stage.scrollTop
  main.classList.toggle('scrolled',mode===1&&top+scrolledBy>4)
@@ -956,7 +1075,13 @@ function render(){
  const gy=progress===1&&!gather?box.y-scrolledBy:clamp(box.y-scrolledBy,-out,out)
  if(far){sx=gx;sy=gy+50;ss=.94}
  const slot=fan.cards.indexOf(i),g=travel(gather,gatherBack,slot<0?0:lag)
- const q=(!main?0:far?1:t)*(1-g),homeW=Math.min(cw,ch*RATIO),W=lerp(homeW,box.w,q),H=lerp(homeW/RATIO,box.h,q)
+ const q=(!main?0:far?1:t)*(1-g),homeW=Math.min(cw,ch*RATIO)
+ // Keep a landscape print whole in the fan. Re-crop only as it rejoins Home.
+ const ratio=photos[j].ratio
+ const wide=fan.fromGrid&&slot>=0&&ratio>1?(progress===1?1:g):0
+ const fanW=wide?homeW*Math.sqrt(Math.min(ratio,16/9)/RATIO):homeW
+ const W=lerp(lerp(homeW,fanW,wide),box.w,q)
+ const H=lerp(wide?lerp(homeW/RATIO,fanW/ratio,wide):homeW/RATIO,box.h,q)
  let x=lerp(sx,gx,t),y=lerp(sy,gy,t),s=lerp(far&&!main?1:ss,main?1:Math.min(box.w/cw,box.h/ch)*.9,t),u=far?0:1-t
  let opacity=lerp(so,main?1:0,t),angle=d*9*u
  if(main&&!far){
@@ -1131,7 +1256,7 @@ function animate(now){
  if(Math.abs(t.tx-t.x)+Math.abs(t.ty-t.y)+Math.abs(t.vx)+Math.abs(t.vy)>.01)changed=true
  else{t.x=t.tx;t.y=t.ty;t.vx=t.vy=0;changed=true}
  })
- const cruising=mode===0&&!dragging&&!player.classList.contains('open')&&now-lastInteraction>RESUME*1000
+ const cruising=!calm.matches&&mode===0&&!dragging&&!player.classList.contains('open')&&now-lastInteraction>RESUME*1000
  if(cruising){
  // Ease from whatever speed it has into the cruise, so a flick or a settle blends straight in.
  target=null
@@ -1171,8 +1296,8 @@ function animate(now){
  }
  if(gather&&stepFan(dt))changed=true
  updateTheme(dt)
- updateThumb(dt)
  }
+ updateThumb(elapsed)
  // Only the final spring position is visible. Advance the light by the whole frame.
  glass?.draw(elapsed)
  drawTheme()
@@ -1208,7 +1333,6 @@ function changeMode(m){
  mode=m
  segments.forEach((b,i)=>b.classList.toggle('active',i===m))
  knob.target=m
- hello.parentNode.classList.toggle('from-photography',mode0===1&&m===0)
  hello.parentNode.classList.toggle('off',m!==0)
  photography.parentNode.classList.toggle('off',m!==1)
  contactTitle.parentNode.classList.toggle('off',m!==2)
@@ -1914,6 +2038,7 @@ stage.addEventListener('wheel',e=>{
 window.addEventListener('keydown',e=>{
  if(player.classList.contains('open')){
  if(e.key==='Escape')closeVideo()
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();browsePhoto(e.key==='ArrowRight'?1:-1)}
  return
  }
  // Enter on either switch works that switch; it shouldn't open a photo as well.
@@ -2192,7 +2317,7 @@ const turnOver=(way=1)=>settle(a.to+180*way,onBack()?front.querySelector('[data-
 
 // "Message me" copies this address for people to paste into their own email. While it's set, the card stays
 // face up, as the form on its back isn't connected to anything. Set it to '' to bring the form back.
-const EMAIL='editorpetereap@gmail.com'
+const EMAIL='petereap2025@gmail.com'
 async function copyEmail(b){
  let copied=false
  try{await navigator.clipboard.writeText(EMAIL);copied=true}catch{
