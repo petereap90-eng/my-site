@@ -43,7 +43,7 @@ nav.gl button{color:transparent}
 /* Cards mist toward the page colour as they move back, so overlaps read as depth. */
 /* The shadow is its own layer so its strength can change without repainting: it lightens as the
    card recedes into the mist, and hands over to a copy of the card while one is fading in above. */
-.card .drop{position:absolute;inset:0;border-radius:inherit;box-shadow:0 18px 38px rgb(0 0 0/var(--cast)),0 3px 5px rgb(0 0 0/var(--cast2));opacity:calc(var(--drop,1)*var(--rest,1)*var(--mix,1));will-change:opacity;pointer-events:none}
+.card .drop{position:absolute;inset:0;border-radius:inherit;box-shadow:0 18px 38px rgb(0 0 0/var(--cast)),0 3px 5px rgb(0 0 0/var(--cast2));will-change:opacity;pointer-events:none}
 /* Between the sections the card is masked to a changing shape, and the shadow of its Home shape fades
    into the one it has in Photography. */
 .card .drop+.drop{inset:auto;left:50%;top:50%;border-radius:15px;display:none}
@@ -69,7 +69,8 @@ nav.gl button{color:transparent}
 .card .lifted i{position:absolute;inset:0;background:#000}
 .card .shade{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(var(--dir,90deg),#0000 5%,#00000052);opacity:var(--turn,0);pointer-events:none}
 .card .shine{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,#fff0 38%,#ffffff4d 50%,#fff0 62%) var(--sweep,50%) 0/300% 100% no-repeat;opacity:var(--glint,0);pointer-events:none}
-.card::before{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--page);opacity:var(--shade,0);clip-path:var(--window,none);pointer-events:none;will-change:opacity;z-index:1}
+/* The mist is its own layer, so changing it every frame touches only it, not everything in the card. */
+.card>.mist{position:absolute;inset:0;border-radius:inherit;background:var(--page);opacity:0;pointer-events:none;will-change:opacity;z-index:1}
 /* Opening a card flips it toward the viewer: the frame starts exactly over the card, turns a full
    circle about its upright axis (showing the card's back half way) and grows into the player.
    Closing runs the same flight back. The frame is two faces, and pose() shows whichever one is toward the viewer.
@@ -90,7 +91,7 @@ nav.gl button{color:transparent}
 #frame .back{transform:scaleX(-1);visibility:hidden;background:var(--paper);border:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Geist Serif','Times New Roman',serif;font-size:12cqw;line-height:1.1;font-weight:500;color:var(--ink)}
 #frame .label{width:76%}
 #frame .photo-meta{font-size:2.7cqw}
-.card.away>*,.card.away::before{opacity:0!important}
+.card.away>*{opacity:0!important}
 #frame.photo{width:min(var(--most),100%,(100dvh - 120px)*var(--ratio));aspect-ratio:var(--ratio)}
 #frame iframe{width:100%;height:100%;border:0;display:block}
 #close{position:absolute;z-index:1;top:20px;right:20px;width:42px;height:42px;padding:0;background:white;color:#222;font-size:22px;line-height:1}
@@ -347,8 +348,8 @@ const cards=Array.from({length:N},(_,i)=>{
  const p=photos[i%M]
  el._i=i
  put(el,'display','none') // Until render() finds it's in view.
- el.innerHTML=`<div class="drop"></div><div class="drop"></div><div class="lifted"><i></i></div><div class="flip"><div class="face"><i></i></div><div class="back">${photoMeta(p)}</div><div class="shade"></div><div class="shine"></div></div>`
- const [near,far]=el.querySelectorAll('.drop');el._shadow=near;el._shadow2=far;el._lifted=el.querySelector('.lifted');el._cast=el.querySelector('.lifted i');el._flip=el.querySelector('.flip');el._face=el.querySelector('.face');el._photo=el.querySelector('.face i');el._back=el.querySelector('.back')
+ el.innerHTML=`<div class="drop"></div><div class="drop"></div><div class="lifted"><i></i></div><div class="flip"><div class="face"><i></i></div><div class="back">${photoMeta(p)}</div><div class="shade"></div><div class="shine"></div></div><div class="mist"></div>`
+ const [near,far]=el.querySelectorAll('.drop');el._shadow=near;el._shadow2=far;el._mist=el.querySelector('.mist');el._lifted=el.querySelector('.lifted');el._cast=el.querySelector('.lifted i');el._flip=el.querySelector('.flip');el._face=el.querySelector('.face');el._photo=el.querySelector('.face i');el._back=el.querySelector('.back')
  el.style.setProperty('--image',cssUrl(p.card))
  el.style.setProperty('--focus',p.focus)
  stage.append(el)
@@ -825,7 +826,8 @@ function makeCopy(el){
  c._i=el._i
  c.className=el.className
  put(c,'opacity',0)
- c.innerHTML='<div class="drop"></div><div class="drop"></div><div class="face"><i></i></div>'
+ c.innerHTML='<div class="drop"></div><div class="drop"></div><div class="face"><i></i></div><div class="mist"></div>'
+ c._mist=c.querySelector('.mist')
  c._photo=c.querySelector('i');c._flip=c.querySelector('.face');[c._shadow,c._shadow2]=c.querySelectorAll('.drop')
  c.style.pointerEvents='none'
  for(const v of ['--image','--focus'])c.style.setProperty(v,el.style.getPropertyValue(v))
@@ -856,17 +858,25 @@ function shapeCard(el,p,W,H,radius,q){
  put(el._photo,'width',photo.width+'px');put(el._photo,'height',photo.width/ratio+'px')
  put(el._photo,'transform',`translate(${photo.x}px,${photo.y}px)`)
  const mask=moving?`inset(${top}px ${w-left-W*g}px ${h-top-H*g}px ${left}px round ${radius*g}px)`:'none'
- put(el._flip,'clipPath',mask);put(el,'--window',mask)
+ put(el._flip,'clipPath',mask);if(el._mist)put(el._mist,'clipPath',mask)
  put(el._shadow,'borderRadius',moving?RADIUS+'px':'')
  put(el._shadow,'transform',moving?`translate(${x}px,${y}px) scale(${W*g/w},${H*g/h})`:'')
- put(el._shadow,'--mix',moving?q:1)
+ el._shadow._mix=moving?q:1
  put(el._shadow2,'display',moving?'block':'none')
  if(moving){
   put(el._shadow2,'width',cw+'px');put(el._shadow2,'height',ch+'px')
   put(el._shadow2,'transform',`translate(-50%,-50%) translate(${x}px,${y}px) scale(${W*g/cw},${H*g/ch})`)
-  put(el._shadow2,'--mix',1-q)
+  el._shadow2._mix=1-q
  }
+ setDrop(el)
  return `scale(${1/g}) translate(${-x}px,${-y}px)`
+}
+// A shadow's strength: how far the card is into the mist, how far it's turned, and how far through a flight.
+// Set on the shadow itself, so the rest of the card doesn't have to be worked out again every frame.
+function setDrop(el){
+ const base=(el._dropping??1)*(el._rest??1)
+ put(el._shadow,'opacity',base*(el._shadow._mix??1))
+ put(el._shadow2,'opacity',base*(el._shadow2._mix??1))
 }
 // Writes a style only when it changed, to keep per-frame work down.
 function put(el,k,v){
@@ -881,8 +891,9 @@ function mirror(copy,el,opacity){
  copy.style.transform=el.style.transform
  const [W,H,radius,q]=el._shape
  shapeCard(copy,photos[el._i%M],W,H,radius,q)
- copy.style.setProperty('--shade',el.style.getPropertyValue('--shade'))
- put(copy,'--drop',el._drop)
+ put(copy._mist,'opacity',el._mist._s?.opacity??0)
+ copy._dropping=el._drop
+ setDrop(copy)
  put(copy,'opacity',opacity)
 }
 function resize(){
@@ -1125,7 +1136,7 @@ function render(){
  el.style.transform=`translate(-50%,-50%) translate3d(${x}px,${y}px,${-as*12*u}px) rotate(${angle}deg) rotateY(${-Math.sin(d*.55)*34*u}deg) scale(${s}) rotateX(${tilts[i].x}deg) rotateY(${tilts[i].y}deg) ${whole}`
  put(el,'opacity',opacity)
  const shade=.4*(1-Math.exp(-as*.4))*u
- put(el,'--shade',shade)
+ put(el._mist,'opacity',shade)
  // Cards further back cast a fainter shadow, as if the mist softens it too.
  el._drop=1-shade*1.5
  // A card crossing the title's layer stays under it until its copy above has fully faded in.
@@ -1150,7 +1161,7 @@ function render(){
  // the edge swinging down, half a card's width out from the axis, never passes through the page.
  const lift=Math.abs(sin),rise=lift*el._w*.6,tip=fx+lift*10,twist=-sin*4
  put(el._flip,'transform',fa||fx?`perspective(${el._w*4}px) translateZ(${rise}px) rotate(${twist}deg) rotateX(${tip}deg) rotateY(${fa}deg)`:'')
- put(el,'--rest',clamp(1-lift*3,0,1))
+ el._rest=clamp(1-lift*3,0,1);setDrop(el)
  const sl=el._lifted
  if(lift>.001||fx){
  // Cast the card's corners onto the page (z=0) from a light above and a little in front, so the
@@ -1221,7 +1232,7 @@ function render(){
  c._ready=true
  }else put(c,'opacity',0)
  }
- if(shown)put(el,'--drop',el._drop*(1-covered[i]))
+ if(shown){el._dropping=el._drop*(1-covered[i]);setDrop(el)}
  })
 }
 function animate(now){
