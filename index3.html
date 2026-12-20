@@ -1,0 +1,2736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><title>Peter Eap</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" as="image" href="images/DSCF0264-v2-card.webp" fetchpriority="high">
+<link rel="preload" href="fonts/GeistSerif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch{}</script>
+<style>
+*{box-sizing:border-box}
+/* A triangular pointer with a notch in its base, like Figma's multiplayer cursors, used everywhere. */
+:root{--cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24'%3E%3Cpath d='M4.2 3.2 20.4 10.1 12.4 12.4 10.1 20.4z' fill='%23111' stroke='white' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 6 4,default}
+html,body{cursor:var(--cursor)}
+body{margin:0;background-color:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow:hidden}
+main{position:relative;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 0 0}
+/* Photos scrolling up fade out just below the switch. */
+main::after{content:'';position:absolute;left:var(--beside,0);right:0;top:var(--top,0);height:20px;background:linear-gradient(var(--page),var(--page0));opacity:0;transition:opacity .2s;pointer-events:none}
+main.scrolled::after{opacity:1}
+nav{--h:clamp(44px,5.6vh,50px);position:relative;display:flex;padding:4px;background:#e4e4e2;border-radius:99px;z-index:100;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+@font-face{font-family:'Geist Serif';src:url(fonts/GeistSerif-latin.woff2) format('woff2'),url(https://cdn.jsdelivr.net/npm/geist@1.10.0/dist/fonts/geist-serif/GeistSerifVF.woff2) format('woff2');font-weight:100 900;font-display:swap}
+/* Home's title stands across the top, in front of the cards further back and behind the centre card
+   and its neighbours. Photography's runs up the left edge, reading bottom to top.
+   placeTitle() sizes and positions them. */
+h1,h2{position:absolute;inset:0;margin:0;font-family:'Geist Serif','Times New Roman',serif;font-size:clamp(110px,min(26vw,34vh),320px);line-height:.88;font-weight:600;letter-spacing:-.02em;color:var(--ink);z-index:8500;pointer-events:none;user-select:none}
+h1 span,h2 span{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
+button{font:inherit;font-size:13px;border:0;background:transparent;cursor:var(--cursor);color:#777;padding:10px 20px;border-radius:24px;transition:.25s}
+/* The switch is a glass pill in a groove. A WebGL canvas over the buttons draws all of it, words
+   included, so the glass can bend them as it passes; the buttons underneath stay real. Without
+   WebGL the buttons show as they are, with a plain white pill behind the chosen one. */
+nav button{height:var(--h);min-width:calc(var(--h)*1.9);padding:0 min(calc(var(--h)*.55),5.4vw);white-space:nowrap;font-size:calc(var(--h)*.31);font-weight:500;letter-spacing:-.01em;transition:none}
+nav button.active{background:white;color:#333}
+nav canvas{position:absolute;pointer-events:none}
+nav.gl,nav.gl button{background:none}
+nav.gl button{color:transparent}
+/* The photos' grid scrolls when there are more than fit; nothing else here does. */
+#stage{width:100%;flex:1;position:relative;perspective:1100px;touch-action:none;cursor:var(--cursor);user-select:none;overflow:hidden;-webkit-user-select:none}
+#stage.scroll{overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--bar) #0000}
+#room{position:absolute;left:0;top:0;width:1px;visibility:hidden}
+.card{position:absolute;left:50%;top:calc(50% - 13px);width:clamp(116px,23vw,210px);aspect-ratio:4/5;border-radius:15px;will-change:transform,opacity;pointer-events:auto;backface-visibility:hidden;outline:1px solid transparent}
+/* Cards mist toward the page colour as they move back, so overlaps read as depth. */
+/* The shadow is its own layer so its strength can change without repainting: it lightens as the
+   card recedes into the mist, and hands over to a copy of the card while one is fading in above. */
+.card .drop{position:absolute;inset:0;border-radius:inherit;box-shadow:0 18px 38px rgb(0 0 0/var(--cast)),0 3px 5px rgb(0 0 0/var(--cast2));will-change:opacity;pointer-events:none}
+/* Between the sections the card is masked to a changing shape, and the shadow of its Home shape fades
+   into the one it has in Photography. */
+.card .drop+.drop{inset:auto;left:50%;top:50%;border-radius:15px;display:none}
+/* The face is a window onto the photo: Home's cards show a 4:5 part of it, Photography's all of it. */
+.card .face{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.card .face i{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--blank) var(--image) var(--focus,center)/cover no-repeat}
+.card .face::after{content:'';position:absolute;inset:0;border-radius:inherit;border:1px solid var(--edge)}
+/* In the grid a card can be dragged sideways to flip it over. .flip turns, and render() swaps
+   which side shows as it passes edge-on. The back is
+   mirrored so it reads the right way round once the card has turned. */
+.card .flip{position:absolute;inset:0;border-radius:inherit;pointer-events:none;will-change:transform}
+.card .back{position:absolute;inset:0;border-radius:inherit;border:1px solid var(--edge);background:var(--paper);transform:scaleX(-1);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12%;font-family:'Geist Serif','Times New Roman',serif;line-height:1.1;font-weight:500;color:var(--ink);visibility:hidden}
+/* The reverse is a quiet camera note, like the caption printed on a contact sheet. */
+.photo-meta{display:grid;gap:.55em;width:100%;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:.62em;line-height:1.2;letter-spacing:.04em}
+.photo-meta .camera{font-family:'Geist Serif','Times New Roman',serif;font-size:1.45em;font-weight:600;letter-spacing:-.02em;text-transform:none}
+.photo-meta .settings{display:grid;grid-template-columns:1fr 1fr;gap:.4em .8em;color:color-mix(in srgb,var(--ink) 72%,transparent)}
+.photo-meta .settings span{text-wrap:nowrap}
+/* While a card turns, the side swinging away darkens and a glint sweeps across it. */
+/* A box-shadow is hollow, so once a turning card stops covering it the page shows through its middle.
+   While a card turns, the resting shadow fades out and this one takes over: the card's outline cast
+   onto the page from a light above, as a polygon render() works out each frame, blurred by height. */
+.card .lifted{position:absolute;inset:0;pointer-events:none;visibility:hidden;will-change:opacity,filter}
+.card .lifted i{position:absolute;inset:0;background:#000}
+.card .shade{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(var(--dir,90deg),#0000 5%,#00000052);opacity:var(--turn,0);pointer-events:none}
+.card .shine{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,#fff0 38%,#ffffff4d 50%,#fff0 62%) var(--sweep,50%) 0/300% 100% no-repeat;opacity:var(--glint,0);pointer-events:none}
+/* The mist is its own layer, so changing it every frame touches only it, not everything in the card. */
+.card>.mist{position:absolute;inset:0;border-radius:inherit;background:var(--page);opacity:0;pointer-events:none;will-change:opacity;z-index:1}
+/* Opening a card flips it toward the viewer: the frame starts exactly over the card, turns a full
+   circle about its upright axis (showing the card's back half way) and grows into the player.
+   Closing runs the same flight back. The frame is two faces, and pose() shows whichever one is toward the viewer.
+   While it flies home the dimming fades but the player stays up (.closing) so the frame stays visible.
+   The player itself never fades, or the frame would fade with it as it leaves the card; only the
+   dimming layer behind it does, and only by opacity, which is far cheaper than animating the blur. */
+#player{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;visibility:hidden}
+#player.open,#player.closing{visibility:visible}
+/* Without this, Safari's engine goes on blocking the scroll wheel where the hidden player lies. */
+#player:not(.open,.closing){pointer-events:none}
+#player::before{content:'';position:absolute;inset:0;background:#141414b8;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .4s}
+#player.open::before{opacity:1}
+#player:not(.open) #close{opacity:0}
+#frame{position:relative;width:min(960px,100%,(100dvh - 120px)*16/9);aspect-ratio:16/9;border-radius:15px;container-type:inline-size}
+#frame .side{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:var(--blank) var(--focus,center)/cover no-repeat;background-image:var(--image)}
+/* The frame's shadow is its own layer, as the sides are masked to the card's shape in flight. */
+#frame .glow{position:absolute;inset:0;border-radius:inherit;box-shadow:0 30px 80px #00000060,0 3px 5px #00000000}
+#frame .back{transform:scaleX(-1);visibility:hidden;background:var(--paper);border:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Geist Serif','Times New Roman',serif;font-size:12cqw;line-height:1.1;font-weight:500;color:var(--ink)}
+#frame .label{width:76%}
+#frame .photo-meta{font-size:2.7cqw}
+.card.away>*{opacity:0!important}
+#frame.photo{width:min(var(--most),100%,(100dvh - 120px)*var(--ratio));aspect-ratio:var(--ratio)}
+#frame iframe{width:100%;height:100%;border:0;display:block}
+#close{position:absolute;z-index:1;top:20px;right:20px;width:42px;height:42px;padding:0;background:white;color:#222;font-size:22px;line-height:1}
+h2{z-index:0}
+/* Between the two sections only the titles trade places; the cards fly from one layout to the other. */
+/* Each heading passes through a short mask instead of dissolving. */
+h1,h2{letter-spacing:-.028em;transition:transform .86s cubic-bezier(.22,.7,.25,1) .36s}
+h1 span,h2 span{clip-path:inset(-35% -14% -35% -14%);transition:clip-path .86s cubic-bezier(.22,.7,.25,1) .36s}
+h1.off,h2.off{transition:transform .36s ease-in,visibility 0s .36s;visibility:hidden}
+h1.off span,h2.off span{clip-path:inset(-35% -14% 135% -14%);transition:clip-path .36s ease-in}
+h1.off{transform:translateY(-.18em)}
+h2.off{transform:translateX(-.2em)}
+#details.off{opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s}
+@media(prefers-reduced-motion:reduce){h1 span,h2 span{transition:none}}
+/* Contact's card, beside the fan of photos, or under it on a narrow screen. layCard() places it. In the air it
+   passes over everything, the switches too. */
+#details{position:absolute;z-index:101;font-style:normal;pointer-events:none}
+@media (prefers-reduced-motion:reduce){h1,h2,#details{transition:none!important;transform:none!important}}
+/* Contact as a business card: the name on the front and the form on the back. Like a printed card it looks the
+   same in light and dark. Click either side, or drag it, to turn it over. */
+/* A real card's shape, 3.5 by 2 inches. Where there's less room it stands upright. layCard() sizes it. */
+#card{--serif:'Geist Serif','Times New Roman',serif;position:relative;width:100%;height:100%;border-radius:22px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;pointer-events:auto;font:14px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;cursor:var(--cursor)}
+/* Out of sight until it's thrown. In the air it passes over everything, and can't be pressed. */
+#card{z-index:1}
+#card.waiting{visibility:hidden}
+#card.waiting *{visibility:hidden!important}
+#card.flying{pointer-events:none}
+#card.flying #flip{will-change:transform}
+#card #drop,#card #lifted,#card #lifted i,#card #edge,#card #edge i,#card #flip,#card .leaf,#card .light{position:absolute;inset:0;border-radius:inherit}
+/* A shadow is hollow in the middle, so this one tilts with the card and starts just under its edge: otherwise
+   the page shows between them. */
+#card #drop{inset:2px;border-radius:20px;box-shadow:0 18px 38px rgb(0 0 0/var(--cast)),0 2px 5px rgb(0 0 0/var(--cast2))}
+#card #lifted{pointer-events:none;visibility:hidden}
+#card #lifted i{background:#000;border-radius:0}
+/* The card's thickness: slices of it, stacked behind the face. Only their rims are ever seen. */
+#card #edge{pointer-events:none}
+#card #edge i{background:linear-gradient(115deg,#ffffff38,#fff0 24%,#f4e8ff2e 44%,#00000012 62%,#fff3e426 80%,#0000001f) var(--metal)}
+/* Seen exactly side on, slices vanish, so four walls inside the card fill it in. */
+#card #edge i:nth-child(-n+4){inset:50% auto auto 50%}
+/* Matte paper, in the colours of the site's menu: the front is its groove and the back its pill. */
+#card .leaf{--ink:#242424;--soft:#5d5d59;--page:#f6f6f4;display:flex;flex-direction:column;padding:32px 36px 30px;color:var(--ink);color-scheme:light;isolation:isolate}
+#card #front{background:linear-gradient(#e0e0dd,#e9e9e7)}
+#card #back{background:#f6f6f4}
+#card #back{visibility:hidden}
+#card .leaf canvas,#card .leaf::before{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none}
+/* The grain goes over the shimmer. */
+#card .leaf canvas{z-index:-2}
+/* The paper's grain, between the picture and the type. The script draws it; --texture is how strong it is. */
+#card .leaf::before{content:'';z-index:-1;background:var(--grain,none) 0 0/320px;opacity:var(--texture,.5)}
+#card #back::before{background-position:140px 90px}
+#card .light{pointer-events:none}
+#card #shade{background:linear-gradient(var(--dir,90deg),#0000 5%,#00000052);opacity:var(--turn,0)}
+#card #shine{background:linear-gradient(105deg,#fff0 38%,#ffffff4d 50%,#fff0 62%) var(--sweep,50%) 0/300% 100% no-repeat;opacity:var(--glint,0)}
+
+/* The front: the name, and the way to write to it. */
+#card .menu{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:auto 0 0 -2px}
+#card .who{flex:none;margin:0;font:600 50px/1 var(--serif);letter-spacing:-.025em;white-space:nowrap}
+#card small{font-size:11px;font-weight:500;line-height:1.5;letter-spacing:.14em;text-transform:uppercase}
+#card .foot{display:flex;align-items:center;gap:10px}
+#card .pill{height:42px;padding:0 22px;border-radius:99px;background:var(--ink);color:var(--page);font-size:14px;font-weight:500;transition:opacity .2s}
+#card .pill:hover{opacity:.82}
+
+/* The back. */
+#card #back small{display:block;color:var(--soft)}
+#card #to{margin:-4px 0 14px}
+#card form{flex:1;min-height:0;display:grid;grid-template:auto 1fr auto/1fr 1fr;gap:16px 28px}
+#card form label:nth-child(3),#card form .foot{grid-column:1/-1}
+#card form label:nth-child(3){min-height:0;display:flex;flex-direction:column}
+#card form textarea{flex:1;min-height:0}
+#card form input,#card form textarea{display:block;width:100%;margin:0;padding:.2em 0 .35em;border:0;border-bottom:1px solid color-mix(in srgb,var(--ink) 34%,transparent);border-radius:0;background:none;color:var(--ink);font:500 20px/1.3 var(--serif);outline:0;resize:none;cursor:text;user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}
+#card form :is(input,textarea):focus{border-color:var(--ink);box-shadow:inset 0 -1px var(--ink)}
+#card form [aria-invalid=true],#card form [aria-invalid=true]:focus{--wrong:light-dark(#b3321f,#ffa496);border-color:var(--wrong);box-shadow:inset 0 -1px var(--wrong)}
+#card form input:-webkit-autofill{-webkit-text-fill-color:var(--ink);transition:background-color 99999s}
+#card [role=status]{flex:1;font-size:13px;line-height:1.3;color:var(--soft)}
+#card #send{font-size:14px;position:relative;flex:none;display:grid;grid-template-columns:17px auto;align-items:center;justify-content:start;gap:9px;height:42px;padding:0 22px 0 19px;overflow:hidden;white-space:nowrap;border-radius:99px;background:var(--ink);color:var(--page);font-weight:500;transition:opacity .2s}
+#card #send:hover{opacity:.82}
+#card #send>*{grid-row:1}
+#card #send svg{grid-column:1;width:17px;height:17px;display:block;fill:currentColor;stroke:currentColor;stroke-width:.6;stroke-linejoin:round}
+#card #send b{grid-column:2;font-weight:inherit;justify-self:start}
+#card #send b+b{opacity:0}
+#card #send .tick{fill:none;stroke:light-dark(#7ddba3,#1d8a50);stroke-width:1.9;stroke-linecap:round}
+#card .tick path{stroke-dasharray:1 2;stroke-dashoffset:1.1}
+#card .trap{position:absolute;left:-9999px;width:1px}
+#card [role=status]:empty{display:none}
+#card .pill,#card #send{padding-block:0;border-radius:99px}
+#card button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#card.tall .leaf{padding:28px 26px 26px}
+#card.tall .menu{flex-direction:column;align-items:flex-start;gap:24px}
+#card.tall .who{font-size:min(46px,calc(var(--wide)*.15))}
+#card.tall form{grid-template:auto auto 1fr auto/1fr}
+#card.tall form label:nth-child(3){grid-column:auto}
+/* On a small phone everything on the back sits closer together. */
+#card.tall.short .leaf{padding:20px 24px 20px}
+#card.tall.short #to{margin:0 0 8px}
+#card.tall.short form{gap:8px}
+#card.tall.short :is(input,textarea){font-size:17px;padding:0 0 .25em}
+/* Light and dark. These are the light colours; paintPage() moves them all toward the dark ones as the
+   light/dark switch travels, and html.dark only covers the moment before the script has run. */
+:root{--page:#f8f8f7;--page0:#f8f8f700;--ink:#242424;--paper:#efeee9;--blank:#e2e2df;--edge:#0000000d;--faint:#777773;--bar:#0003;--cast:.082;--cast2:.031}
+html.dark{--page:#0e0d0c;--page0:#0e0d0c00;--ink:#edeae4;--paper:#23211f;--blank:#2b2926;--edge:#ffffff1a;--faint:#98948d;--bar:#fff4;--cast:.5;--cast2:.3;color-scheme:dark}
+/* The light/dark switch: a glass pill whose moon closes into an eclipse and opens as a sun. A WebGL canvas
+   draws it; without WebGL it's a plain pill. --k is where the pill is, 0 light to 1 dark. */
+#theme{--k:0;position:absolute;top:calc(30px + clamp(44px,5.6vh,50px)/2 - 23px);right:26px;width:106px;height:46px;padding:0;border-radius:99px;z-index:100;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:none}
+#theme:not(.gl){background:#8884}
+#theme:not(.gl)::before{content:'';position:absolute;left:4px;top:4px;width:48px;height:38px;border-radius:99px;background:var(--page);transform:translateX(calc(var(--k)*50px))}
+#theme canvas{position:absolute;pointer-events:none}
+#theme:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+/* On a narrow screen there's no room beside the sections' switch, so it stands above it. */
+@media (max-width:680px){main{padding-top:72px}#theme{top:14px;right:calc(50% - 53px)}}
+/* While the wave passes, the titles are filled with it. The padding, which takes up no room, is so the
+   fill reaches the tails of the letters. */
+h1 b,h2 b{font-weight:inherit;padding:.35em .12em;margin:0 -.12em;-webkit-background-clip:text;background-clip:text}
+nav button{letter-spacing:-.015em}
+.photo-meta{line-height:1.32;letter-spacing:.025em}
+.photo-meta .camera{text-wrap:balance;line-height:1.12}
+.card .drop{box-shadow:0 15px 35px rgb(0 0 0/var(--cast)),0 3px 7px rgb(0 0 0/var(--cast2))}
+#player{overflow:hidden;background:transparent;padding:58px 14px 88px}
+#player::before{background:#0b0a09df}
+#player #frame.photo{width:min(var(--most),100%,(100dvh - 146px)*var(--ratio))}
+#player.gallery #frame{touch-action:pan-y pinch-zoom}
+#viewerBar{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(96%,840px);align-items:center;justify-content:center;gap:12px;color:white;text-align:center}
+#player.ready #viewerBar{display:flex}
+#viewerBar button{background:#ffffff21;color:white;width:44px;height:44px;padding:0;font-size:24px;flex:none}
+#caption{font:500 14px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.01em;text-wrap:balance;max-height:66px;overflow:auto;font-variant-numeric:tabular-nums}
+#caption small{display:block;color:#dbd9d5;font-size:12px;letter-spacing:.03em}
+#close{top:8px;right:12px}
+#viewerBar button:hover{background:#ffffff40}
+@media(prefers-reduced-motion:no-preference){
+ #viewerBar button:active,#close:active,#card .pill:active{scale:.96}
+ #viewerBar button,#close,#card .pill{transition:scale .14s,background-color .2s,opacity .2s}
+}
+@media(prefers-reduced-motion:no-preference){
+ .card .drop{transition:filter .15s}
+ @media(hover:hover){#stage.grid .card:hover .drop{filter:drop-shadow(0 4px 5px #0003)}}
+ #stage.grid .card:active .drop{filter:opacity(.62)}
+}
+@media(max-height:400px){#caption small{display:none}#player{padding:6px 62px 56px}#player #frame.photo{width:min(var(--most),100%,(100dvh - 62px)*var(--ratio))}#viewerBar{bottom:5px}}
+</style>
+</head>
+<body>
+<main>
+<nav>
+<button class="active">Home</button>
+<button>Photography</button>
+<button>Contact</button>
+</nav>
+<button id="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode"></button>
+<h2 class="off"><span>Photography</span></h2>
+<h2 class="off"><span>Contact</span></h2>
+<div id="stage"><h1><span>Hello.</span></h1><div id="room"></div></div>
+<address id="details" class="off" inert>
+<div id="card" class="waiting">
+ <div id="drop"></div>
+ <div id="lifted"><i></i></div>
+ <div id="edge"></div>
+ <div id="flip">
+  <!-- The front: put your own details here. -->
+  <section class="leaf" id="front" aria-label="Business card">
+   <canvas></canvas>
+   <div class="menu"><strong class="who">Peter Eap</strong><button class="pill" type="button" data-copy aria-live="polite">Message me</button></div>
+  </section>
+  <section class="leaf" id="back" aria-label="Write a message" inert>
+   <canvas></canvas>
+   <small id="to">To Peter Eap</small>
+   <form novalidate>
+    <label><small>Name</small><input name="name" autocomplete="name" maxlength="100"></label>
+    <label><small>Email</small><input name="email" type="email" autocomplete="email" maxlength="200"></label>
+    <label><small>Message</small><textarea name="message" rows="3" maxlength="5000"></textarea></label>
+    <div class="foot">
+     <button id="send"><svg class="plane" viewBox="0 0 18 18" aria-hidden="true"><path d="M17 2.2 1 7l6.6 3z"/><path d="M17 2.2 7.6 10l1.6 6.6z" opacity=".6"/></svg><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.8l3.6 3.7L14.5 5" pathLength="1"/></svg><b>Send</b><b aria-hidden="true">Sent</b></button>
+     <span role="status"></span>
+     <input class="trap" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
+    </div>
+   </form>
+  </section>
+  <div class="light" id="shade"></div>
+  <div class="light" id="shine"></div>
+ </div>
+</div>
+</address>
+</main>
+<div id="player" role="dialog" aria-modal="true" aria-label="Photo">
+<button id="close" aria-label="Close">×</button>
+<div id="frame"></div>
+<div id="viewerBar">
+ <button id="prevPhoto" aria-label="Previous photo">‹</button>
+ <div id="caption" aria-live="polite"></div>
+ <button id="nextPhoto" aria-label="Next photo">›</button>
+</div>
+</div>
+<script>
+const stage=document.querySelector('#stage')
+// Contact's form. SEND_TO is where messages go: the link a form service such as Formspree gives you, like
+// https://formspree.io/f/abcdwxyz. Until it's filled in, nothing can be sent, and the form says so.
+const SEND_TO=''
+// The photos, in order. Add, remove or rearrange lines here and every section follows, from one photo to
+// hundreds, landscape, portrait, square or panorama.
+//
+// To add a photo: put it in the images folder and add a line like this one, ending in a comma:
+//  {file:'NAME',size:[2048,1365],focus:'50% 50%',camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/250s',iso:'ISO 500'},
+//
+// file   The photo's name. NAME means images/NAME.webp for the full photo (about 2048px on its long side) and
+//        images/NAME-card.webp for a small copy the cards show (about 800px), so the page loads fast. Give
+//        the extension, as in 'NAME.jpg', for a photo in another format. With no -card copy the cards use
+//        the full photo, which works but loads slower.
+// size   Its width and height in pixels, so the layout is right before it loads. If left out or wrong,
+//        the page measures the photo and lays itself out again.
+// focus  The part Home's and Contact's portrait cards keep in view, across then down: '50% 50%' is the
+//        middle, '0% 50%' the left edge, '100% 50%' the right. 'left', 'right', 'top' and 'bottom' work
+//        too. Left out, it's the middle. Photography and the opened photo always show the whole photo.
+// camera, lens, aperture, shutter, iso  What the back of the card says. Any left out are left off.
+const photos=[
+ {file:'DSCF0264-v2',size:[2048,1365],focus:'50% 50%',camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/250s',iso:'ISO 500'},
+ {file:'DSCF0521-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/800s',iso:'ISO 500'},
+ {file:'DSCF0596-v2',size:[2048,1365],focus:'100% 50%',camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1250s',iso:'ISO 500'},
+ {file:'DSCF0516-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1000s',iso:'ISO 500'},
+ {file:'DSCF0756-v2',size:[1365,2048],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/1250s',iso:'ISO 500'},
+ {file:'DSCF0272',size:[2048,1366],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/400s',iso:'ISO 500'},
+ {file:'DSCF0274',size:[2048,1403],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/400s',iso:'ISO 500'},
+ {file:'DSCF0273',size:[2048,1366],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/2',shutter:'1/400s',iso:'ISO 500'},
+ {file:'DSCF0769',size:[2048,1348],camera:'FUJIFILM X100VI',lens:'23mm',aperture:'ƒ/4',shutter:'1/320s',iso:'ISO 500'},
+].filter(p=>p&&(p.file||p.src)).map(p=>{
+ // Forgiving of how a line is written: a name with or without its folder or extension, a focus in words,
+ // a size that isn't two numbers (then measured instead).
+ const name=String(p.file??'').trim().replace(/^(\.?\/)?(images\/)?/,'')
+ const base=name.replace(/\.(webp|jpe?g|png|avif|gif|heic)$/i,'')
+ const [w,h]=Array.isArray(p.size)?p.size.map(Number):[]
+ return {...p,file:base,src:p.src??`images/${base===name?name+'.webp':name}`,card:p.card??`images/${base}-card.webp`,
+  focus:readFocus(p.focus),ratio:w>0&&h>0?w/h:undefined}
+})
+// A focus as two percentages, across then down, from '30% 60%', '30%', 'left', 'right top' and the like.
+function readFocus(f){
+ const words={left:['0%',null],right:['100%',null],top:[null,'0%'],bottom:[null,'100%'],center:[null,null],centre:[null,null]}
+ let x=null,y=null
+ String(f??'').trim().toLowerCase().split(/\s+/).filter(Boolean).forEach((v,k)=>{
+  if(words[v]){x=words[v][0]??x;y=words[v][1]??y}
+  else if(!isNaN(parseFloat(v))){const n=Math.min(100,Math.max(0,parseFloat(v)))+'%';if(k===0&&x===null)x=n;else y=n}
+ })
+ return `${x??'50%'} ${y??'50%'}`
+}
+// A path as CSS wants it, so names with spaces or brackets still load.
+const cssUrl=u=>`url("${encodeURI(u).replace(/"/g,'%22')}")`
+// The small inscription on each card's reverse, from what the photo's line gives.
+const photoMeta=p=>`<div class="photo-meta">${p.camera?`<span class="camera">${p.camera}</span>`:''}<div class="settings">${[p.lens,p.aperture,p.shutter,p.iso].filter(Boolean).map(v=>`<span>${v}</span>`).join('')}</div></div>`
+// The shape of every card on Home and in Contact's fan, width over height: each photo is cropped to it around
+// its focus, so the two look uniform whatever the photos' shapes. Also assumed of a photo until its own is known.
+const RATIO=4/5
+// Photography shows each photo once. Home's carousel is a ring with up to ten cards in view, so with fewer
+// photos than that it goes round them more than once; the spare cards are put away in Photography.
+const M=photos.length,N=M*Math.ceil(10/M)
+const cards=Array.from({length:N},(_,i)=>{
+ const el=document.createElement('div')
+ el.className='card'
+ const p=photos[i%M]
+ el._i=i
+ put(el,'display','none') // Until render() finds it's in view.
+ el.innerHTML=`<div class="drop"></div><div class="drop"></div><div class="lifted"><i></i></div><div class="flip"><div class="face"><i></i></div><div class="back">${photoMeta(p)}</div><div class="shade"></div><div class="shine"></div></div><div class="mist"></div>`
+ const [near,far]=el.querySelectorAll('.drop');el._shadow=near;el._shadow2=far;el._mist=el.querySelector('.mist');el._lifted=el.querySelector('.lifted');el._cast=el.querySelector('.lifted i');el._flip=el.querySelector('.flip');el._face=el.querySelector('.face');el._photo=el.querySelector('.face i');el._back=el.querySelector('.back')
+ el.style.setProperty('--image',cssUrl(p.card))
+ el.style.setProperty('--focus',p.focus)
+ stage.append(el)
+ return el
+})
+// A card that can't be seen takes no part in the page, so its photo isn't fetched until it's about to be.
+function show(el,visible){
+ put(el,'display',visible?'':'none')
+ if(visible)fetchSmall(photos[el._i%M])
+}
+// Fetches a small photo and checks its shape, laying the photos out again if it wasn't as expected.
+let relayout=0
+function fetchSmall(p){
+ if(p.small)return
+ p.small=new Image()
+ p.small.onload=()=>{
+  const ratio=p.small.naturalWidth/p.small.naturalHeight
+  if(Math.abs(ratio/(p.ratio??RATIO)-1)<.01){p.ratio??=ratio;return}
+  p.ratio=ratio
+  clearTimeout(relayout)
+  relayout=setTimeout(resize,50)
+ }
+ // With no small copy, the cards show the full photo instead.
+ p.small.onerror=()=>{
+  if(p.card===p.src){console.warn('Photo not found:',p.src);return}
+  p.card=p.src;p.small=null
+  for(const el of [...cards,...copies])if(el&&photos[el._i%M]===p)el.style.setProperty('--image',cssUrl(p.card))
+  fetchSmall(p)
+ }
+ p.small.src=p.card
+}
+window.addEventListener('load',()=>photos.forEach(p=>p.ratio||fetchSmall(p)))
+// Fetches a full photo ahead of time, so it's sharp at once when opened: all of them once the page has
+// loaded if there are only a few, otherwise each as it's pointed at.
+function fetchFull(p){
+ if(p.full)return
+ p.full=new Image()
+ p.full.fetchPriority='low'
+ // With no full photo, the opened one shows the small copy rather than nothing.
+ p.full.onerror=()=>{if(p.src!==p.card){console.warn('Photo not found:',p.src);p.src=p.card}}
+ p.full.src=p.src
+}
+if(M<=12)window.addEventListener('load',()=>setTimeout(()=>photos.forEach(fetchFull),300))
+const player=document.querySelector('#player')
+const frame=document.querySelector('#frame')
+// Tapping the centre card opens its photo large.
+const FLIP_MS=850,RETURN_MS=1050
+const calm=matchMedia('(prefers-reduced-motion: reduce)')
+let flight=null,openCard=-1
+// Where a card sits on screen, as an upright box and the angle it's turned to. A turned card's
+// bounding box is bigger than the card, so the box is worked back from it at the card's own shape.
+function cardBox(card){
+ const r=card.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(card).transform)
+ const angle=Math.atan2(m.b,m.a),c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
+ const k=r.width/(card._w*c+card._h*s),{x,y,w:W,h:H}=card._window
+ const width=W*k,height=H*k,cos=Math.cos(angle)*k,sin=Math.sin(angle)*k
+ return {left:r.left+r.width/2+x*cos-y*sin-width/2,top:r.top+r.height/2+x*sin+y*cos-height/2,width,height,angle}
+}
+// Where a photo of this ratio lands when it fills a W by H box, keeping its focus in view.
+function cover(ratio,focus,W,H){
+ const [fx,fy]=focus.split(' ').map(v=>parseFloat(v)/100)
+ const width=Math.max(W,H*ratio),height=width/ratio
+ return {x:(W-width)*fx,y:(H-height)*fy,width}
+}
+// Poses the frame part way between card i and player rect b: p is 0 at the card, 1 in the player.
+// The frame keeps the player's size throughout, so its photo is laid out once and only moved, scaled
+// and masked down to the part the card shows. Resizing it instead would re-crop the photo every
+// frame, rounded to whole pixels, which made landscape photos twitch on the way home.
+function pose(i,b,p){
+ const a=cardBox(cards[i]),photo=photos[i%M],ratio=photo.ratio??b.width/b.height
+ const small=cover(ratio,photo.focus,a.width,a.height),big=cover(ratio,photo.focus,b.width,b.height)
+ const k=small.width/big.width,scale=lerp(k,1,p)
+ // The photo is cropped to the card's shape while its back is showing, so its sides are never
+ // seen being cut off. The crop is a window in the full-size frame.
+ const m=smooth((p-.2)/.6)
+ const x=lerp(big.x-small.x/k,0,m),y=lerp(big.y-small.y/k,0,m)
+ const W=lerp(a.width/k,b.width,m),H=lerp(a.height/k,b.height,m)
+ const right=b.width-x-W,bottom=b.height-y-H
+ const radius=lerp(cards[i]._r*a.width/cards[i]._window.w,15,p)/scale
+ const dx=(a.left+a.width/2-b.left-b.width/2)*(1-p),dy=(a.top+a.height/2-b.top-b.height/2)*(1-p)
+ const ox=b.width/2-x-W/2,oy=b.height/2-y-H/2
+ // It turns once about its upright axis, lifting toward the viewer half way. The viewpoint stands
+ // further off for a wide photo, or its near edge would loom and swing off the screen.
+ const eye=Math.max(1400,b.width*2.6),turn=p*Math.PI*2,angle=a.angle*(1-p),lift=160*Math.sin(p*Math.PI)
+ frame.style.transform=`perspective(${eye}px) translate3d(${dx}px,${dy}px,${lift}px) rotateZ(${angle}rad) rotateY(${turn}rad) scale(${scale}) translate(${ox}px,${oy}px)`
+ const {glow,front,back,label}=flight.parts
+ // Which side faces the viewer, allowing for the frame being off to one side of the viewpoint.
+ const facing=-Math.sin(turn)*(dx*Math.cos(angle)+dy*Math.sin(angle))+Math.cos(turn)*(eye-lift)>0
+ front.style.visibility=facing?'visible':'hidden'
+ back.style.visibility=facing?'hidden':'visible'
+ front.style.clipPath=`inset(${y}px ${right}px ${bottom}px ${x}px round ${radius}px)`
+ // The back is mirrored, so its left and right swap.
+ back.style.clipPath=`inset(${y}px ${x}px ${bottom}px ${right}px round ${radius}px)`
+ label.style.transform=`translate(${ox}px,${-oy}px) scale(${W/b.width})`
+ // The shadow grows from the card's own soft one to the player's deep one.
+ const px=(from,to)=>lerp(from,to,p)/scale+'px'
+ glow.style.inset=`${y}px ${right}px ${bottom}px ${x}px`
+ glow.style.borderRadius=radius+'px'
+ glow.style.boxShadow=`0 ${px(18,30)} ${px(38,80)} rgba(0,0,0,${lerp(lerp(.082,.5,theme.centre),.376,p)}),0 ${px(3,3)} ${px(5,5)} rgba(0,0,0,${lerp(lerp(.031,.3,theme.centre),0,p)})`
+}
+// Opening springs up and settles; going home sets off gently and takes longer to slow into place.
+const smoothstep=v=>v*v*(3-2*v)
+const easeOpen=u=>smoothstep(smoothstep(u)*.5+(1-(1-u)**2)*.5)
+const easeHome=u=>smoothstep(1-(1-u)**1.4)
+// Moves the flight on each frame. Going home the spiral keeps drifting, so the flight is always
+// aimed at where its card is now.
+function flyOn(now){
+ const f=flight
+ if(!f||f.last===now)return
+ // The first frame has nothing to measure from. (Comparing it with performance.now() could match by
+ // chance in Safari, which rounds both, and the flight would never set off.)
+ f.u=Math.min(1,f.u+clamp(now-(f.last??now-16),0,50)/f.ms)
+ f.last=now
+ f.p=lerp(f.from,f.home?0:1,(f.home?easeHome:easeOpen)(f.u))
+ pose(openCard,f.to,f.p)
+ if(f.u===1&&f.done){const done=f.done;f.done=null;done()}
+ requestAnimationFrame(flyOn)
+}
+// Flies the frame between the card and its place in the player, turning once on the way. Turned
+// round part way, it heads back from wherever it had got to.
+function fly(i,home,done){
+ if(!flight){
+ if(calm.matches){done();return}
+ const to=frame.getBoundingClientRect(),parts={}
+ for(const id of ['glow','front','back','label'])parts[id]=frame.querySelector('.'+id)
+ cards[i].classList.add('away')
+ flight={parts,to,p:home?1:0}
+ requestAnimationFrame(flyOn)
+ }
+ const distance=home?flight.p:1-flight.p
+ Object.assign(flight,{home,done,from:flight.p,u:0,ms:Math.max(250,(home?RETURN_MS:FLIP_MS)*distance),last:null})
+ pose(i,flight.to,flight.p)
+}
+function landed(){
+ if(!flight)return
+ flight=null
+ frame.style.transform=''
+ for(const el of frame.querySelectorAll('*'))el.removeAttribute('style')
+}
+// Once the photo is home its card shows again underneath, and the photo fades off it, still
+// following it, so the swap between the two is never seen.
+const BLEND_MS=180
+let blend=null
+function settle(){
+ if(!blend)return
+ blend.onfinish=null
+ blend.cancel();blend=null
+ landed()
+ frame.innerHTML=''
+ player.classList.remove('closing')
+}
+const caption=document.querySelector('#caption'),prevPhoto=document.querySelector('#prevPhoto'),nextPhoto=document.querySelector('#nextPhoto')
+let returnFocus,swipe,slide,departing
+// Browsing never turns a card that was left face down in the grid.
+function availableShots(){
+ if(mode!==1)return photos
+ return photos.filter(p=>{
+  const i=chosen[photos.indexOf(p)],f=flips[i]
+  return i===openCard||(!f.x&&f.a===f.target&&f.target%360===0)
+ })
+}
+function describeMedia(p){
+ const list=availableShots(),index=list.indexOf(p)
+ const browse=mode!==2&&list.length>1
+ player.classList.toggle('gallery',browse)
+ prevPhoto.hidden=nextPhoto.hidden=!browse
+ const title='Photo '+(index+1)+' of '+list.length
+ const info=document.createElement('small');info.textContent=[p.camera,p.lens,p.aperture,p.shutter,p.iso].filter(Boolean).join(' · ')
+ caption.replaceChildren(title,info)
+ player.setAttribute('aria-label',title)
+ frame.querySelector('.front').setAttribute('aria-label',title)
+ if(browse)for(const n of [-1,1])fetchFull(list[wrap(index+n,list.length)])
+}
+function finishSlide(){
+ if(slide){slide.onfinish=null;slide.cancel();slide=null}
+ departing?.remove();departing=null
+}
+function browsePhoto(direction){
+ if(!player.classList.contains('ready')||!player.classList.contains('gallery'))return
+ finishSlide()
+ const list=availableShots()
+ if(list.length<2)return
+ const p=list[wrap(list.indexOf(photos[openCard%M])+direction,list.length)]
+ const i=chosen[photos.indexOf(p)]
+ if(!calm.matches){
+  const r=frame.getBoundingClientRect()
+  departing=frame.cloneNode(true)
+  departing.removeAttribute('id')
+  departing.setAttribute('aria-hidden','true')
+  Object.assign(departing.style,{position:'absolute',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',borderRadius:'15px',background:'var(--blank) var(--focus) / cover no-repeat',backgroundImage:'var(--image)',pointerEvents:'none'})
+  departing.replaceChildren()
+  player.append(departing)
+ }
+ cards[openCard].classList.remove('away')
+ openCard=i
+ cards[i].classList.add('away')
+ if(mode===0){position=i;target=null;velocity=0}
+ else{
+  if(scrolls)stage.scrollTop=clamp(p.box.y,0,stage.scrollHeight-stage.clientHeight)
+ }
+ render()
+ setMedia(p)
+ frame.querySelector('.label').innerHTML=photoMeta(p)
+ describeMedia(p)
+ if(departing){
+  const opts={duration:340,easing:'cubic-bezier(.22,.68,.28,1)'}
+  const dist=direction*(innerWidth+24)
+  departing.animate([{transform:'none'},{transform:'translateX('+(-dist)+'px)'}],opts)
+  slide=frame.animate([{transform:'translateX('+dist+'px)'},{transform:'none'}],opts)
+  slide.onfinish=finishSlide
+ }
+}
+prevPhoto.onclick=()=>browsePhoto(-1)
+nextPhoto.onclick=()=>browsePhoto(1)
+frame.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary){swipe=null;return}
+ if(!player.classList.contains('gallery')||!player.classList.contains('ready'))return
+ swipe={id:e.pointerId,x:e.clientX,y:e.clientY}
+ frame.setPointerCapture(e.pointerId)
+})
+frame.addEventListener('pointercancel',()=>swipe=null)
+frame.addEventListener('pointerup',e=>{
+ if(swipe?.id!==e.pointerId)return
+ const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y
+ swipe=null
+ if(Math.abs(dx)>Math.max(40,Math.abs(dy)*1.4))browsePhoto(dx<0?1:-1)
+})
+function openVideo(i){
+ // Mid-flight home, only the same card can be caught and brought back.
+ settle()
+ if(flight&&i!==openCard)return
+ const p=photos[i%M]
+ openCard=i
+ frame.classList.add('photo')
+ setMedia(p)
+ presentPhoto(i,p)
+}
+function setMedia(p){
+ fetchFull(p)
+ const ratio=p.ratio??2/3
+ frame.style.setProperty('--ratio',ratio)
+ frame.style.setProperty('--most',Math.min(2048,p.size?.[0]||2048)+'px')
+ // Painted like the card, from the image it already has, cropped the same way, so the flight
+ // starts with exactly what was tapped and never waits on the photo. The full photo is layered
+ // on top and shows as soon as it has loaded.
+ frame.style.setProperty('--image',`${cssUrl(p.src)},${cssUrl(p.card)}`)
+ frame.style.setProperty('--focus',p.focus)
+}
+function presentPhoto(i,p){
+ // Mid-flight the layers are already there, and their animations with them.
+ if(!flight)frame.innerHTML=`<div class="glow"></div><div class="side front" role="img"></div><div class="side back"><div class="label">${photoMeta(p)}</div></div>`
+ player.classList.remove('closing')
+ player.classList.add('open')
+ returnFocus=document.activeElement
+ main.inert=true
+ document.querySelector('#close').focus({preventScroll:true})
+ describeMedia(p)
+ fly(i,false,()=>{landed();player.classList.add('ready')})
+}
+function closeVideo(){
+ if(!player.classList.contains('open'))return
+ swipe=null;finishSlide()
+ player.classList.remove('ready')
+ main.inert=false
+ returnFocus?.focus({preventScroll:true})
+ const i=openCard
+ player.classList.remove('open')
+ player.classList.add('closing')
+ // The spiral picks its drift straight back up as the photo flies home; flyOn() keeps them together.
+ lastInteraction=-Infinity
+ fly(i,true,()=>{
+ cards[i].classList.remove('away')
+ // The card brings its own shadow back.
+ frame.querySelector('.glow').style.visibility='hidden'
+ blend=frame.querySelector('.front').animate({opacity:[1,0]},{duration:flight?BLEND_MS:0,easing:'ease-in-out',fill:'both'})
+ blend.onfinish=settle
+ })
+}
+document.querySelector('#close').onclick=closeVideo
+player.addEventListener('click',e=>{if(e.target===player)closeVideo()})
+let position=0,velocity=0,mode=0,target=null
+let dragging=false,startX,startY,origin,moved=false,axis=null
+let samples=[],selected=-1,wasMoving=false,pointerId=null
+let lastTime=performance.now()
+// In the spiral the carousel drifts on its own at CRUISE cards a second, never stopping on a card.
+// A touch, scroll or key hands control back to you; RESUME seconds later it eases back up to speed.
+// It holds while a video plays.
+const CRUISE=.3,RESUME=1.5
+let lastInteraction=-Infinity
+let w,h,cw,ch,fit,layoutScale=1
+// Hover tilt per card: x/y is the current rotation, tx/ty where the mouse wants it.
+const tilts=cards.map(()=>({x:0,y:0,vx:0,vy:0,tx:0,ty:0}))
+let hovered=-1
+// Flip per card, in degrees: a is the current angle, target where it settles (a multiple of 180).
+// x is a tilt on the other axis from dragging up or down, which springs level on release.
+const flips=cards.map(()=>({a:0,v:0,target:0,x:0,vx:0}))
+// The flip being dragged: its card, the angle it started at, and the last sample for its speed.
+let flipping=null
+function hover(i,e){
+ if(hovered!==i){
+ if(hovered>=0){tilts[hovered].tx=tilts[hovered].ty=0}
+ hovered=i
+ }
+ if(i<0)return
+ fetchFull(photos[i%M])
+ // offsetX/Y are in the card's own (untransformed) space, so they hold up while it's rotated.
+ const el=cards[i]
+ // Press the card in where the mouse is: that side tilts away from the viewer.
+ const nx=clamp(e.offsetX/el.clientWidth*2-1,-1,1)
+ const ny=clamp(e.offsetY/el.clientHeight*2-1,-1,1)
+ tilts[i].tx=-ny*9
+ tilts[i].ty=nx*9
+}
+const wrap=(v,n)=>((v%n)+n)%n
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+const smooth=v=>(v=clamp(v,0,1),v*v*v*(v*(v*6-15)+10))
+const lerp=(a,b,t)=>a+(b-a)*t
+// Between sections every card moves frame by frame, blending between its places in the two. progress runs
+// from 0 (Home's carousel) to 1 (Photography's rows), and gather from 0 to 1 as the cards leave either one
+// for Contact's fan. Each card eases along its own slice of the way, those at the front first, so the
+// cards ripple outward. Both directions set off gently and take longer to slow into place: glide()'s speed
+// and its change of speed are both nothing at either end, so no card is ever seen to start or stop.
+const MORPH=1.35,STAGGER=.26
+const glide=u=>smooth(1-(1-u)**1.3)
+// How far the cards swing out from a straight line on the way, as a share of the distance.
+const SWING=.13
+let progress=0,gather=0
+// Which of the two layouts the cards are in, or heading for, under the fan; how fast each amount is
+// changing; and whether it's on its way back to 0.
+let aim=0,progressRate=0,gatherRate=0,progressBack=false,gatherBack=false
+function travel(v,back,lag){
+ const x=glide(clamp(((back?1-v:v)-STAGGER*lag)/(1-STAGGER),0,1))
+ return back?1-x:x
+}
+// Changed direction part way, the amount slows and turns round instead of reversing at once.
+function advance(v,rate,to,dt){
+ if(v===to)return [v,0]
+ rate+=(Math.sign(to-v)/MORPH-rate)*(1-Math.exp(-dt/.09))
+ const next=clamp(v+rate*dt,0,1)
+ return next===to||(next-to)*(v-to)<0?[to,0]:[next,rate]
+}
+const hello=document.querySelector('h1 span'),[photography,contactTitle]=document.querySelectorAll('h2 span'),details=document.querySelector('#details')
+// Photography's layout: placeTitle() gives each photo a box, its size and where its middle sits from the
+// stage's. scrolls is whether there are more photos than fit.
+let scrolls
+const room=document.querySelector('#room'),main=document.querySelector('main')
+const HELLO_SIZE=.82 // 1 is as large as fits.
+// How far "Hello." sits below the top of the stage, and the carousel below its middle.
+let homeDrop=0,carouselDrop=0
+// Contact's fan: where its middle sits from the stage's, how large its cards are, and which cards are in it.
+const fan={x:0,y:0,scale:1,cards:[]}
+function placeTitle(){
+ // "Hello." stands at the top of Home.
+ homeDrop=clamp(h*.05,24,50)
+ const h1=hello.parentNode
+ h1.style.fontSize='100px'
+ h1.style.fontSize=Math.min((w-32)/(hello.offsetWidth/100),h*.39,320)*HELLO_SIZE+'px'
+ hello.style.transform=`translate(${w/2}px,${hello.offsetHeight/2+homeDrop}px) translate(-50%,-50%)`
+ // Leave the same space between the word and the front photo as between the switch and the word. The
+ // letters fill .03 to .81 of the type size; the photo is measured a little above centre, as it drifts.
+ const H=parseFloat(h1.style.fontSize),above=homeDrop+H*.045
+ carouselDrop=Math.max(homeDrop,homeDrop+H*.81+above+Math.min(h*.17,ch*.3)*.25-(h-ch*fit)/2)
+ // "Photography" fills the stage's height, unless that would crowd a narrow screen.
+ const h2=photography.parentNode
+ h2.style.fontSize='100px'
+ const F=Math.min((h-16)/(photography.offsetWidth/100),w*.27,320)
+ h2.style.fontSize=F+'px'
+ // Turned on its side, the line's height is the width it takes up, and the tails of its letters hang past it.
+ const left=clamp(w*.02,8,32),across=photography.offsetHeight,end=left+across+F*.14
+ photography.style.transform=`translate(${left+across/2}px,${h/2}px) translate(-50%,-50%) rotate(-90deg)`
+ const space=24*layoutScale
+ const block=arrange(w-end-space*1.5,h-2*space)
+ // "Contact" matches it, standing in the same place.
+ contactTitle.parentNode.style.fontSize=F+'px'
+ contactTitle.parentNode.style.top=stage.offsetTop+'px'
+ contactTitle.style.transform=photography.style.transform
+ // Leave room for tilted photos on laptops without moving the wide or stacked layouts.
+ const beside=w-end>620,area=w-end,count=Math.min(5,M)
+ const compact=beside?smooth((w-900)/200)*smooth((1950-w)/250):0
+ let cardWide
+ if(beside){
+  const W=area*lerp(.56,.49,compact),x=end+area*.02
+  cardWide=contactCard.layCard(x+W/2,stage.offsetTop+h/2,W,h*.92)
+  // Upright it's narrower, and moves over to the title.
+  if(cardWide<W-1)contactCard.layCard(x+Math.max(0,(W-cardWide)/4)+cardWide/2,stage.offsetTop+h/2,W,h*.92)
+ }else contactCard.layCard(end+area/2-4,stage.offsetTop+h*.665,area*.9,h*.64)
+ const fanWidth=beside?lerp(.46,.42,compact):.94
+ fan.scale=Math.min(1,area*fanWidth/(cw*(1.35+.48*(count-1))),h*(beside?.62:.24)/ch)
+ fan.x=end+area*(beside?lerp(.75,.765,compact):.5)-w/2-(beside?0:4);fan.y=beside?0:-h*.34
+ // The photos stay centred under the switch where there's room, and otherwise in the space beside the title.
+ const middle=end+space*.75+block.width/2>w/2?end/2:0,top=scrolls?space-h/2:-block.height/2
+ for(const p of photos){p.box.x+=middle;p.box.y+=top}
+ room.style.height=scrolls?block.height+64+'px':0
+ h2.style.top=stage.offsetTop+'px'
+ main.style.setProperty('--top',stage.offsetTop+'px')
+ main.style.setProperty('--beside',end+'px')
+}
+// Arranges the photos in rows, in order, each at its own shape, within a space W wide and H high. Photos in
+// a row share a height, so a landscape one is wider than a portrait. Returns the size of the whole block.
+function arrange(W,H){
+ const shape=photos.map(p=>p.ratio??RATIO)
+ const gap=w<520?10:clamp(w*.016,14,26)*layoutScale,tallest=400*layoutScale,good=clamp(w*.18,135,250*layoutScale),least=good*(w<520?.85:.7)
+ const sums=[0]
+ for(const s of shape)sums.push(sums.at(-1)+s)
+ const sum=(a,b)=>sums[b]-sums[a]
+ // The height of a row of photos a to b when it's W wide.
+ const full=(a,b)=>(W-(b-a-1)*gap)/sum(a,b)
+ // Splits the photos where the rows' costs add up to least: into exactly n rows, or any number if n is 0.
+ const split=(cost,n)=>{
+  let best=[{cost:0,rows:[]},...shape.map(()=>null)],last=best
+  for(let r=1;r<=(n||1);r++){
+   const next=n?shape.map(()=>null).concat(null):best
+   for(let b=1;b<=M;b++)for(let a=b-1;a>=0;a--){
+    if(a<b-1&&full(a,b)<good*.4)break
+    if(!last[a])continue
+    const c=last[a].cost+cost(a,b)
+    if(!next[b]||c<next[b].cost)next[b]={cost:c,from:last[a],cut:[a,b]}
+   }
+   last=next
+  }
+  const rows=[]
+  for(let e=last[M];e?.cut;e=e.from)rows.unshift(e.cut)
+  return rows
+ }
+ // Try to fit them all on the screen, in each number of rows that could, and keep the one with the most photo.
+ let best=null
+ for(let n=1;n<=M&&(H-(n-1)*gap)/n>least;n++){
+  if(W*n/sum(0,M)<least)continue
+  const rows=split((a,b)=>sum(a,b)**2,n)
+  if(!rows.length)continue
+  // Rows of much the same length are evened up to one width; otherwise they share one height, centred.
+  const each=rows.map(([a,b])=>full(a,b)),low=Math.min(...each),high=Math.max(...each)
+  const free=H-(n-1)*gap
+  let heights
+  if(high/low<1.35){
+   // Narrowed until they all fit: each row's height is (width - gaps)/sum.
+   const per=rows.reduce((t,[a,b])=>t+1/sum(a,b),0),lost=rows.reduce((t,[a,b])=>t+(b-a-1)*gap/sum(a,b),0)
+   const width=Math.min(W,(free+lost)/per,...rows.map(([a,b])=>tallest*sum(a,b)+(b-a-1)*gap))
+   heights=rows.map(([a,b])=>(width-(b-a-1)*gap)/sum(a,b))
+  }else heights=rows.map(()=>Math.min(low,free/n,tallest))
+  const area=rows.reduce((t,[a,b],i)=>t+sum(a,b)*heights[i]**2,0)
+  if(Math.min(...heights)>least&&(!best||area>best.area))best={rows,heights,area}
+ }
+ // When that would make them too small, they go at a good size and scroll, in rows the full width.
+ // A last row too short to fill it keeps that size and starts at the left.
+ scrolls=!best
+ if(scrolls){
+  const height=(a,b)=>b===M&&full(a,b)>good*1.25?good:full(a,b)
+  const rows=split((a,b)=>Math.log(height(a,b)/good)**2+(b===M&&full(a,b)>good*1.25?.02:0),0)
+  best={rows,heights:rows.map(([a,b])=>height(a,b))}
+ }
+ const widths=best.rows.map(([a,b],i)=>sum(a,b)*best.heights[i]+(b-a-1)*gap),width=Math.max(...widths)
+ let y=0
+ best.rows.forEach(([a,b],i)=>{
+  const height=best.heights[i]
+  let x=scrolls?-width/2:-widths[i]/2
+  for(let j=a;j<b;j++){
+   const across=shape[j]*height
+   photos[j].box={x:x+across/2,y:y+height/2,w:across,h:height}
+   x+=across+gap
+  }
+  y+=height+gap
+ })
+ return {width,height:y-gap}
+}
+// Every card has a copy of itself that can be drawn above other layers and faded in.
+// The front card passing underneath fades its copy in above everything, turning the swap at the
+// halfway point into a crossfade of the overlap: just before the swap the copy is at 50% over the
+// old top card, just after it the old top card's copy is at 50% over the new one, so both sides
+// of the swap look identical. Each copy keeps its own card's photo: a shared copy had to switch
+// photos mid-fade, and showed the grey backing for a frame while the new photo painted.
+function makeCopy(el){
+ const c=document.createElement('div')
+ c._i=el._i
+ c.className=el.className
+ put(c,'opacity',0)
+ c.innerHTML='<div class="drop"></div><div class="drop"></div><div class="face"><i></i></div><div class="mist"></div>'
+ c._mist=c.querySelector('.mist')
+ c._photo=c.querySelector('i');c._flip=c.querySelector('.face');[c._shadow,c._shadow2]=c.querySelectorAll('.drop')
+ c.style.pointerEvents='none'
+ for(const v of ['--image','--focus'])c.style.setProperty(v,el.style.getPropertyValue(v))
+ stage.append(c)
+ return c
+}
+// Made the first time its card comes near the front.
+const copies=[]
+// A card for measuring, as any of the others may be hidden.
+const ruler=document.createElement('div')
+ruler.className='card'
+ruler.style.visibility='hidden'
+stage.append(ruler)
+// Cards crossing the title's layer fade their copies in just above it across this range of depth.
+const CROSS=[1.2,1.8]
+// Shapes a card to W by H, showing as much of its photo as that holds, with its focus in view. q is how far
+// it is from Home (0) to Photography (1). Returns the scale and shift its transform needs to match.
+function shapeCard(el,p,W,H,radius,q){
+ const ratio=p.ratio??RATIO,c=cover(ratio,p.focus,W,H),moving=q>0&&q<1
+ // Resizing makes the browser redraw the photo, too slow to do on every frame. So in flight the card is
+ // the whole photo at its final size, drawn once, and is only moved, scaled and masked to W by H.
+ const g=moving?p.box.w/c.width:1,w=moving?p.box.w:W,h=moving?p.box.h:H
+ const left=moving?-c.x*g:0,top=moving?-c.y*g:0,x=left+W*g/2-w/2,y=top+H*g/2-h/2
+ el._w=w;el._h=h;el._r=radius*g
+ el._window={x,y,w:W*g,h:H*g}
+ put(el,'width',w+'px');put(el,'height',h+'px');put(el,'borderRadius',moving?0:radius+'px')
+ const photo=moving?{x:0,y:0,width:w}:c
+ put(el._photo,'width',photo.width+'px');put(el._photo,'height',photo.width/ratio+'px')
+ put(el._photo,'transform',`translate(${photo.x}px,${photo.y}px)`)
+ const mask=moving?`inset(${top}px ${w-left-W*g}px ${h-top-H*g}px ${left}px round ${radius*g}px)`:'none'
+ put(el._flip,'clipPath',mask);if(el._mist)put(el._mist,'clipPath',mask)
+ put(el._shadow,'borderRadius',moving?RADIUS+'px':'')
+ put(el._shadow,'transform',moving?`translate(${x}px,${y}px) scale(${W*g/w},${H*g/h})`:'')
+ el._shadow._mix=moving?q:1
+ put(el._shadow2,'display',moving?'block':'none')
+ if(moving){
+  put(el._shadow2,'width',cw+'px');put(el._shadow2,'height',ch+'px')
+  put(el._shadow2,'transform',`translate(-50%,-50%) translate(${x}px,${y}px) scale(${W*g/cw},${H*g/ch})`)
+  el._shadow2._mix=1-q
+ }
+ setDrop(el)
+ return `scale(${1/g}) translate(${-x}px,${-y}px)`
+}
+// A shadow's strength: how far the card is into the mist, how far it's turned, and how far through a flight.
+// Set on the shadow itself, so the rest of the card doesn't have to be worked out again every frame.
+function setDrop(el){
+ const base=(el._dropping??1)*(el._rest??1)
+ put(el._shadow,'opacity',base*(el._shadow._mix??1))
+ put(el._shadow2,'opacity',base*(el._shadow2._mix??1))
+}
+// Writes a style only when it changed, to keep per-frame work down.
+function put(el,k,v){
+ const cache=el._s??={}
+ if(cache[k]===v)return
+ cache[k]=v
+ if(k.startsWith('--'))el.style.setProperty(k,v)
+ else el.style[k]=v
+}
+function mirror(copy,el,opacity){
+ if(copy.className!==el.className)copy.className=el.className
+ copy.style.transform=el.style.transform
+ const [W,H,radius,q]=el._shape
+ shapeCard(copy,photos[el._i%M],W,H,radius,q)
+ put(copy._mist,'opacity',el._mist._s?.opacity??0)
+ copy._dropping=el._drop
+ setDrop(copy)
+ put(copy,'opacity',opacity)
+}
+function resize(){
+ // The stage runs to the bottom of the page; the layouts keep 26px clear of it.
+ w=stage.offsetWidth;h=stage.offsetHeight-26
+ // Scale the carousel and gallery together in shorter laptop windows.
+ const laptop=clamp((w-900)/300,0,1)*clamp((2100-w)/400,0,1)
+ layoutScale=lerp(1,clamp(h/930,.72,1),laptop)
+ cw=ruler.offsetWidth*layoutScale;ch=ruler.offsetHeight*layoutScale
+ fit=Math.min(1,h/(ch*1.3),w/(cw*1.3))
+ placeTitle()
+ render()
+ theme.dirty=true
+}
+// In Photography one card stands for each photo: chosen[j] is photo j's. It's whichever was nearest the
+// front of the carousel, so a photo you can see is the one that flies to its place.
+const chosen=photos.map((_,j)=>j)
+function choose(){
+ const away=i=>Math.abs(wrap(i-position+N/2,N)-N/2)
+ for(let j=0;j<M;j++)for(let i=j;i<N;i+=M)if(away(i)<away(chosen[j]))chosen[j]=i
+}
+// The fan takes the photos nearest the front of the carousel, in the carousel's order.
+function gatherFan(){
+ fan.fromGrid=progress===1
+ const d=i=>wrap(i-position+N/2,N)-N/2
+ fan.cards=[...chosen].sort((a,b)=>Math.abs(d(a))-Math.abs(d(b))).slice(0,5).sort((a,b)=>d(a)-d(b))
+ held=null
+ fan.cards.forEach((i,k)=>{
+  const o=k-(fan.cards.length-1)/2
+  Object.assign(fanPlace[i],{o,v:0,x:0,y:0,vx:0,vy:0,lift:0,vl:0,tilt:0})
+  // To start with the middle card lies on top, as the carousel had it.
+  fanZ[i]=50-Math.abs(o)*10
+ })
+ fanTop=100
+}
+// The fan's cards can be picked up and moved about. Each eases along the fan to its slot (o, counted
+// from the middle) and back from wherever it was let go (x, y). Carried past a neighbour's slot, a card
+// takes it, and the others close up around it, so the fan stays in order.
+const fanPlace=cards.map(()=>({o:0,v:0,x:0,y:0,vx:0,vy:0,lift:0,vl:0,tilt:0}))
+// Which card lies over which. A card picked up goes on top and stays there when put back, like a card laid
+// on a pile, and no other card's place in the pile changes, so no card ever jumps in front of another.
+const fanZ=cards.map(()=>0)
+let fanTop=100
+// The card being carried: where the pointer has it (tx, ty) and where it is, a step behind (x, y), from the
+// stage's middle. Easing after the pointer smooths out its uneven events; vx, vy are its speed.
+let held=null
+const fanSpot=o=>({x:fan.x+o*cw*.48*fan.scale,y:fan.y+o*o*cw*.05*fan.scale})
+// One step of a spring: w is how quick it is (radians a second), z its damping (1 settles without overshoot).
+function spring(f,k,vk,to,w,z,dt){
+ f[vk]+=((to-f[k])*w*w-2*z*w*f[vk])*dt
+ f[k]+=f[vk]*dt
+}
+const ease=(dt,tau)=>1-Math.exp(-dt/tau)
+function stepFan(dt){
+ let moving=false
+ fan.cards.forEach((i,k)=>{
+  const f=fanPlace[i],carried=held?.i===i,slot=k-(fan.cards.length-1)/2
+  // Along the fan to its slot, gently and with no overshoot, so a card making room never bounces.
+  spring(f,'o','v',slot,11,.95,dt)
+  if(carried){
+   const px=held.x,py=held.y
+   held.x+=(held.tx-held.x)*ease(dt,.03);held.y+=(held.ty-held.y)*ease(dt,.03)
+   held.vx+=((held.x-px)/dt-held.vx)*ease(dt,.06);held.vy+=((held.y-py)/dt-held.vy)*ease(dt,.06)
+   // It leans into the way it's moving, like a card held by its top edge.
+   f.tilt+=(clamp(held.vx*.008,-10,10)-f.tilt)*ease(dt,.09)
+  }else{
+   // Back to its slot from where it was let go, settling with the softest give.
+   spring(f,'x','vx',0,10,.8,dt);spring(f,'y','vy',0,10,.8,dt)
+   f.tilt+=(clamp(f.vx*.004,-6,6)-f.tilt)*ease(dt,.1)
+  }
+  spring(f,'lift','vl',+carried,13,.85,dt)
+  const left=Math.abs(slot-f.o)+Math.abs(f.v)*.1+(carried?1:Math.abs(f.x)+Math.abs(f.y)+(Math.abs(f.vx)+Math.abs(f.vy))*.01+Math.abs(f.tilt))+Math.abs(+carried-f.lift)+Math.abs(f.vl)*.1
+  if(left>.001)moving=true
+  else Object.assign(f,{o:slot,v:0,x:0,y:0,vx:0,vy:0,lift:0,vl:0,tilt:0})
+ })
+ return moving
+}
+// Leaving the fan, or coming back to it, its cards' stacking has to change over between the fan's order
+// (fanZ, which shuffling them changes) and the carousel's. Two cards trading places while one covers the
+// other would flash, so on each frame the stacking is the order that's nearest the one wanted while
+// changing as little as possible where cards overlap: pairs trade places once they're clear of each other,
+// and only if they never come clear does one give way, where they overlap least, as they near the end.
+// They share out the very layers the carousel would give them, so they stack against the title and the
+// other cards just as before. fanLayers is the order on the last frame, top first.
+let fanLayers=null
+const fanUnder=new Set()
+const orders=n=>n<2?[[...Array(n).keys()]]:orders(n-1).flatMap(o=>Array.from({length:n},(_,k)=>[...o.slice(0,k),n-1,...o.slice(k)]))
+function stackFan(){
+ const list=fan.cards.filter(i=>cards[i]._box),n=list.length
+ const done=gatherBack?1-gather:gather
+ // Cards far enough back on the way to Home go under the title, and among those, as when they're settled,
+ // the later card in the page lies on top; the rest by their place in the carousel. Equal layers fall back
+ // to the page's order too. A card only goes under once it reaches the title, or the end is near, so until
+ // then it's free to keep its place in the pile; once under, it stays under.
+ if(!fanLayers)fanUnder.clear()
+ const title=hello.getBoundingClientRect()
+ for(const i of list){
+  if(!(progress<1&&cards[i]._a>CROSS[0])){fanUnder.delete(i);continue}
+  const r=cards[i].getBoundingClientRect()
+  if(done>.85||r.right>title.left&&r.left<title.right&&r.bottom>title.top&&r.top<title.bottom)fanUnder.add(i)
+ }
+ const under=i=>fanUnder.has(i)
+ const byDepth=[...list].sort((p,q)=>under(p)-under(q)||(under(p)?0:cards[q]._depth-cards[p]._depth)||q-p)
+ const byFan=[...list].sort((p,q)=>fanZ[q]-fanZ[p]||q-p)
+ const was=fanLayers?.length===n&&list.every(i=>fanLayers.includes(i))?fanLayers:gatherBack?byFan:byDepth
+ const want=gatherBack?byDepth:byFan
+ const place=o=>Object.fromEntries(o.map((i,k)=>[i,k])),pw=place(was),pt=place(want)
+ // How much of the smaller of two cards the other covers, as they are on the screen, in perspective.
+ const box=Object.fromEntries(list.map(i=>[i,cards[i].getBoundingClientRect()]))
+ const cover=(a,b)=>{
+  const A=box[a],B=box[b]
+  const ox=Math.min(A.right,B.right)-Math.max(A.left,B.left),oy=Math.min(A.bottom,B.bottom)-Math.max(A.top,B.top)
+  return ox>0&&oy>0?ox*oy/Math.min(A.width*A.height,B.width*B.height):0
+ }
+ // How keen it is to reach the order wanted: barely at first, more and more on the way, and enough by the
+ // last stretch that any pair still to trade places does so while moving, not as they land.
+ const urge=.01+3*done**3+160*Math.max(0,done-.75)**2
+ let best=null,lowest=Infinity
+ for(const o of orders(n)){
+  const order=o.map(k=>list[k])
+  // The title lies between the cards in front of it and those behind, so no order can put one behind it
+  // over one in front.
+  if(order.some((i,k)=>k&&under(order[k-1])&&!under(i)))continue
+  const at=place(order)
+  let cost=0
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){
+   const p=list[a],q=list[b],above=at[p]<at[q]
+   if(above!==(pw[p]<pw[q]))cost+=cover(p,q)*10
+   if(above!==(pt[p]<pt[q]))cost+=urge
+  }
+  if(cost<lowest-1e-9){lowest=cost;best=order}
+ }
+ fanLayers=best
+ // Layers from those the carousel gives, each below the last; those under the title count down from it.
+ const tops=byDepth.filter(i=>!under(i)).map(i=>cards[i]._depth)
+ let last=Infinity,k=0,low=8450
+ for(const i of best){
+  const z=under(i)?low--:Math.min(tops[k++],last-1)
+  last=z
+  put(cards[i],'zIndex',z)
+ }
+}
+// Leaving a long Photography page, turns the carousel, out of sight, to the photo in the middle of the
+// view, so the photos on the screen are the ones that fly.
+function turnToView(){
+ if(!scrolls||M<10)return
+ const off=p=>Math.hypot(p.box.x,p.box.y-stage.scrollTop)
+ position=chosen[photos.reduce((b,p,j)=>off(p)<off(photos[b])?j:b,0)]
+ velocity=0
+}
+// While the cards fly back to the carousel from a scrolled grid, how far it had been scrolled.
+let scrolledBy=0
+// Once the cards have landed, the grid can scroll.
+function setScroll(){
+ const on=scrolls&&mode===1&&progress===1&&!gather
+ if(on===stage.classList.contains('scroll'))return
+ stage.classList.toggle('scroll',on)
+ if(on){stage.scrollTop=scrolledBy;scrolledBy=0}
+ else{scrolledBy=stage.scrollTop;stage.scrollTop=0}
+}
+let scrollMoved=false
+stage.addEventListener('scroll',()=>{scrollMoved=true})
+// How round the photos' corners are in Photography, in pixels. Home's are 15.
+const RADIUS=13
+function render(){
+ setScroll()
+ stage.classList.toggle('grid',mode===1&&progress===1&&!gather)
+ if(progress===0)scrolledBy=0
+ const top=stage.scrollTop
+ main.classList.toggle('scrolled',mode===1&&top+scrolledBy>4)
+ // Break halfway ties in the same direction as the crossfade below.
+ const front=wrap(Math.floor(position)+(position-Math.floor(position)<.5?0:1),N)
+ const blends=cards.map((el,i)=>{
+ const d=wrap(i-position+N/2,N)-N/2,a=Math.abs(d),lag=Math.min(a/6,1)
+ const t=travel(progress,progressBack,lag)
+ const j=i%M,main=chosen[j]===i
+ // Cards beyond the ends of the carousel can't be seen in it. They fade in just below their places.
+ // Which those are is settled before a flight, or one drifting past the end would leap across the page.
+ if(progress===0||progress===1)el._far=a>=5
+ const far=el._far
+ // Spiral. Spacing follows the card's size so wide cards overlap like the tall ones did.
+ let sx=Math.sin(d*.59)*Math.min(w*.34,cw*1.48)
+ let sy=d*Math.min(h*.17,ch*.3)+carouselDrop
+ // Every curve below is smooth, with no corners where a rate suddenly changes, so a card
+ // drifting through the centre or out to the edge never visibly lurches. a is |d| with its
+ // point at the centre rounded off; the size, depth and mist ease out instead of clamping.
+ const as=Math.hypot(d,.35)-.35
+ let ss=fit*(1-.54*(1-Math.exp(-as*.125/.54)))
+ const so=far?0:1-smooth((a-1.7)/3.3)
+ // Photography. Its photo's box, worked out by arrange(); the card takes on the photo's whole shape. The
+ // spares keep Home's, as they only fade out on the way.
+ // In flight, one whose row is far off the screen only goes just out of sight, or it would shoot away.
+ const {box}=photos[j],gx=box.x,out=h/2+2*Math.max(ch,box.h)
+ const gy=progress===1&&!gather?box.y-scrolledBy:clamp(box.y-scrolledBy,-out,out)
+ if(far){sx=gx;sy=gy+50;ss=.94}
+ const slot=fan.cards.indexOf(i),g=travel(gather,gatherBack,slot<0?0:lag)
+ const q=(!main?0:far?1:t)*(1-g),homeW=Math.min(cw,ch*RATIO)
+ // Keep a landscape print whole in the fan. Re-crop only as it rejoins Home.
+ const ratio=photos[j].ratio
+ const wide=fan.fromGrid&&slot>=0&&ratio>1?(progress===1?1:g):0
+ const fanW=wide?homeW*Math.sqrt(Math.min(ratio,16/9)/RATIO):homeW
+ const W=lerp(lerp(homeW,fanW,wide),box.w,q)
+ const H=lerp(wide?lerp(homeW/RATIO,fanW/ratio,wide):homeW/RATIO,box.h,q)
+ let x=lerp(sx,gx,t),y=lerp(sy,gy,t),s=lerp(far&&!main?1:ss,main?1:Math.min(box.w/cw,box.h/ch)*.9,t),u=far?0:1-t
+ let opacity=lerp(so,main?1:0,t),angle=d*9*u
+ if(main&&!far){
+  // Between the two the card swings round in an arc and dips back a little, rather than sliding straight.
+  const arc=4*t*(1-t)
+  x-=(gy-sy)*SWING*arc;y+=(gx-sx)*SWING*arc;s*=1-.05*arc
+ }else if(!main){
+  // The spares stay behind in the carousel and are gone early, so no photo is trailed by its double.
+  const gone=smoothstep(Math.min(1,t*2.4))
+  x=lerp(sx,gx,t*.2);y=lerp(sy,gy,t*.2);s=ss*(1-.1*gone);opacity=so*(1-gone)
+ }
+ // Contact. The fan's cards spread like a hand of cards; the rest fade out, drifting a little toward it.
+ if(g){
+  const far=slot<0,f=fanPlace[i],o=far?0:f.o
+  const gone=smoothstep(Math.min(1,g*2.4)),arc=4*g*(1-g)
+  // A carried card is wherever the pointer has it; the others sit at their slot, plus any way still
+  // to go back from where they were let go.
+  const spot=held?.i===i?held:(p=>({x:p.x+f.x,y:p.y+f.y}))(fanSpot(o))
+  const dx=(far?.2:1)*((far?fan.x:spot.x)-x),dy=(far?.2:1)*((far?fan.y:spot.y)-y)
+  // They swing round on the way as they do to Photography.
+  x+=dx*g-(far?0:dy*SWING*arc);y+=dy*g+(far?0:dx*SWING*arc)
+  // Picked up, a card grows a little, straightens, and leans the way it's moved.
+  s=far?s*(1-.1*gone):lerp(s,fan.scale*(1+.06*f.lift),g)*(1-.05*arc)
+  angle=lerp(angle,far?angle:o*8*(1-.7*f.lift)+f.tilt,g)
+  opacity=far?opacity*(1-gone):lerp(opacity,1,g)
+  u*=1-g
+ }
+ el._a=a;el._x=x;el._y=y-top
+ // Landed, the cards a screen above and below are kept ready for scrolling to.
+ const reach=h/2+Math.max(ch,H)+(progress===1&&!gather?h:0)
+ const visible=opacity>0&&Math.abs(y-top)<reach
+ show(el,visible)
+ if(!visible){el._box=null;return 1}
+ el._shape=[W,H,lerp(15,RADIUS,q),q]
+ const whole=shapeCard(el,photos[j],...el._shape)
+ put(el._back,'fontSize',Math.min(W,H)*.12+'px')
+ el.style.transform=`translate(-50%,-50%) translate3d(${x}px,${y}px,${-as*12*u}px) rotate(${angle}deg) rotateY(${-Math.sin(d*.55)*34*u}deg) scale(${s}) rotateX(${tilts[i].x}deg) rotateY(${tilts[i].y}deg) ${whole}`
+ put(el,'opacity',opacity)
+ const shade=.4*(1-Math.exp(-as*.4))*u
+ put(el._mist,'opacity',shade)
+ // Cards further back cast a fainter shadow, as if the mist softens it too.
+ el._drop=1-shade*1.5
+ // A card crossing the title's layer stays under it until its copy above has fully faded in.
+ // The cap keeps it clear of the title's own layer (8500): sharing it, even for one frame, flashes
+ // the card in front of the words.
+ // A card being turned over in the grid lifts above its neighbours.
+ // The order stays the carousel's for the whole of a flight, so no card jumps in front of another.
+ // On Home only the order matters. Keep the same layers between crossings
+ // instead of changing every visible card's stacking index on every frame.
+ const rank=i===front?0:Math.max(1,Math.floor(a*2))
+ const depth=progress===0&&!gather
+  ?(a>CROSS[0]?8450:10000)-rank
+  :10000-Math.round(a*1000)+(i===front?1:0)
+ // In the fan, the cards lie in the order they were last picked up (fanZ).
+ // On the way to or from the fan its cards are stacked by stackFan(), once all are in place.
+ el._depth=depth;el._box=true
+ if(!(gather>0&&gather<1&&slot>=0))put(el,'zIndex',gather===1&&slot>=0?10000+fanZ[i]:progress===1&&!gather?10000+(Math.sin(flips[i].a*Math.PI/180)||flips[i].x?500:0):progress<1&&a>CROSS[0]?Math.min(8450,depth):depth)
+ put(el,'pointerEvents',opacity<.1?'none':'auto')
+ const {a:fa,x:fx}=flips[i],sin=Math.sin(fa*Math.PI/180)
+ // lift peaks edge-on: the card rises toward the viewer, tips back a little and twists slightly
+ // with the turn, as if picked up off the table, then settles back down. It rises far enough that
+ // the edge swinging down, half a card's width out from the axis, never passes through the page.
+ const lift=Math.abs(sin),rise=lift*el._w*.6,tip=fx+lift*10,twist=-sin*4
+ put(el._flip,'transform',fa||fx?`perspective(${el._w*4}px) translateZ(${rise}px) rotate(${twist}deg) rotateX(${tip}deg) rotateY(${fa}deg)`:'')
+ el._rest=clamp(1-lift*3,0,1);setDrop(el)
+ const sl=el._lifted
+ if(lift>.001||fx){
+ // Cast the card's corners onto the page (z=0) from a light above and a little in front, so the
+ // shadow falls slightly down and right, further the higher each corner is. The transforms are
+ // the ones on .flip, applied in the same order: turn, tip, twist, rise.
+ const A=fa*Math.PI/180,B=tip*Math.PI/180,C=twist*Math.PI/180
+ let height=0
+ const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([cx,cy])=>{
+ const x0=cx*el._w/2,y0=cy*el._h/2
+ const x1=x0*Math.cos(A),z1=-x0*Math.sin(A)
+ const y2=y0*Math.cos(B)-z1*Math.sin(B),z2=y0*Math.sin(B)+z1*Math.cos(B)
+ const x3=x1*Math.cos(C)-y2*Math.sin(C),y3=x1*Math.sin(C)+y2*Math.cos(C)
+ const z=Math.max(0,z2+rise)
+ height+=z/4
+ return `${el._w/2+x3+.12*z}px ${el._h/2+y3+.45*z+6}px`
+ })
+ put(el._cast,'clipPath',`polygon(${corners.join(',')})`)
+ // The higher the card, the softer and fainter its shadow; it fades in as the resting one fades out.
+ put(sl,'visibility','visible')
+ put(sl,'opacity',Math.min(1,lift*3+Math.abs(fx)/10)*.26/(1+height/(el._w*.9)))
+ put(sl,'filter',`blur(${6+height*.16}px)`)
+ }else put(sl,'visibility','hidden')
+ // The edge swinging away is the right one while sin>0, the left one while sin<0.
+ put(el._flip,'--dir',sin>0?'90deg':'270deg')
+ put(el._flip,'--turn',lift*.85)
+ const half=wrap(fa,180)/180
+ put(el._flip,'--sweep',half*100+'%')
+ put(el._flip,'--glint',Math.sin(half*Math.PI)*.9)
+ // Past edge-on the back is the side facing the viewer.
+ const back=Math.cos(fa*Math.PI/180)<0
+ put(el._face,'visibility',back?'hidden':'visible')
+ put(el._back,'visibility',back?'visible':'hidden')
+ return Math.max(t,g)
+ })
+ if(gather>0&&gather<1)stackFan();else fanLayers=null
+ // The title sits at depth a=1.5, so a card used to jump in front of or behind the words in
+ // one frame. Instead a copy of the card, drawn just above the title, fades in across CROSS as
+ // the card comes forward (and out as it recedes); the swap happens while the copy is opaque.
+ // covered[i] is how far a copy over card i has faded in. Its shadow hands over to the copy's
+ // by the same amount, so the two never stack into a darker, pulsing shadow.
+ const covered=cards.map(()=>0),z=cards.map(()=>0)
+ if(progress<1)cards.forEach((el,i)=>{
+ const a=el._a
+ if(a<=CROSS[0]||a>=CROSS[1])return
+ covered[i]=smooth((CROSS[1]-a)/(CROSS[1]-CROSS[0]))
+ z[i]=a<1.5?8502:8501
+ })
+ if(progress<1){
+ const f=position-Math.floor(position)
+ // The dissolve spans most of the move so it starts and ends almost imperceptibly.
+ const t=smooth((f-.1)/.8)
+ const g=wrap(Math.floor(position)+(f<.5?1:0),N)
+ covered[g]=Math.max(covered[g],(f<.5?t:1-t)*(1-blends[g]))
+ z[g]=20000
+ }
+ cards.forEach((el,i)=>{
+ const shown=el._s.display!=='none'
+ if(shown&&progress<1&&el._a<3)copies[i]??=makeCopy(el)
+ const c=copies[i]
+ if(c){
+ put(c,'display',shown&&progress<1&&el._a<3?'':'none')
+ if(covered[i]>0&&shown){
+ mirror(c,el,covered[i]*el._s.opacity)
+ put(c,'zIndex',z[i])
+ }else if(shown&&progress===0&&!gather&&el._a<3&&!c._ready){
+ // Size the duplicate before its first visible frame, not during the fade.
+ mirror(c,el,0)
+ c._ready=true
+ }else put(c,'opacity',0)
+ }
+ if(shown){el._dropping=el._drop*(1-covered[i]);setDrop(el)}
+ })
+}
+function animate(now){
+ // Physics runs on real elapsed time (so a dropped frame doesn't slow the motion) in steps of
+ // at most 4ms, so the springs integrate the same way at 60Hz and 120Hz.
+ const elapsed=Math.min((now-lastTime)/1000,.1)
+ lastTime=now
+ const steps=Math.max(1,Math.ceil(elapsed/.004)),dt=elapsed/steps
+ let changed=scrollMoved
+ scrollMoved=false
+ for(let n=0;n<steps;n++){
+ if(progress!==aim||gather!==+(mode===2)){
+ const to=+(mode===2)
+ if(calm.matches){progress=aim;gather=to}
+ ;[progress,progressRate]=advance(progress,progressRate,aim,dt)
+ ;[gather,gatherRate]=advance(gather,gatherRate,to,dt)
+ changed=true
+ }
+ // Slightly underdamped spring, so the card wobbles a touch as it settles.
+ // Gently underdamped, so a card settles onto its side with a soft wobble.
+ flips.forEach((f,i)=>{
+ if(flipping?.i===i||(f.a===f.target&&!f.v&&!f.x&&!f.vx))return
+ f.v+=((f.target-f.a)*90-15*f.v)*dt
+ f.a+=f.v*dt
+ f.vx+=(-f.x*90-15*f.vx)*dt
+ f.x+=f.vx*dt
+ if(Math.abs(f.target-f.a)+Math.abs(f.v)+Math.abs(f.x)+Math.abs(f.vx)>.05)changed=true
+ else if(f.a!==f.target||f.x){f.a=f.target;f.v=f.x=f.vx=0;changed=true}
+ })
+ tilts.forEach(t=>{
+ if(t.x===t.tx&&t.y===t.ty&&!t.vx&&!t.vy)return
+ t.vx+=((t.tx-t.x)*170-14*t.vx)*dt
+ t.vy+=((t.ty-t.y)*170-14*t.vy)*dt
+ t.x+=t.vx*dt
+ t.y+=t.vy*dt
+ if(Math.abs(t.tx-t.x)+Math.abs(t.ty-t.y)+Math.abs(t.vx)+Math.abs(t.vy)>.01)changed=true
+ else{t.x=t.tx;t.y=t.ty;t.vx=t.vy=0;changed=true}
+ })
+ const cruising=!calm.matches&&mode===0&&!dragging&&!player.classList.contains('open')&&now-lastInteraction>RESUME*1000
+ if(cruising){
+ // Ease from whatever speed it has into the cruise, so a flick or a settle blends straight in.
+ target=null
+ velocity+=(CRUISE-velocity)*(1-Math.exp(-1.5*dt))
+ position+=velocity*dt
+ changed=true
+ }else if(mode!==0){
+ // Away from Home the carousel glides to its nearest photo and waits there, so that when the cards
+ // fly back, none is about to pass another.
+ if(target!==null){
+  velocity+=((target-position)*36-12*velocity)*dt
+  position+=velocity*dt
+  if(Math.abs(target-position)<.0005&&Math.abs(velocity)<.005){position=target;velocity=0;target=null}
+  changed=true
+ }else if((gather===1||progress===1&&!gather)&&position!==Math.round(position)){position=Math.round(position);changed=true}
+ }else if(!dragging){
+ if(target!==null){
+ // Critically damped spring toward the nearest card: eases in and out with no overshoot.
+ const acceleration=(target-position)*110-21*velocity
+ velocity+=acceleration*dt
+ position+=velocity*dt
+ if(Math.abs(target-position)<.0005&&Math.abs(velocity)<.008){
+ position=target;velocity=0;target=null
+ }
+ changed=true
+ }else if(Math.abs(velocity)>.0001){
+ // Exponential friction, independent of frame rate.
+ const friction=2.6
+ const decay=Math.exp(-friction*dt)
+ position+=velocity*(1-decay)/friction
+ velocity*=decay
+ if(Math.abs(velocity)<.48){
+ target=Math.round(position+velocity*.12)
+ }
+ changed=true
+ }
+ }
+ if(gather&&stepFan(dt))changed=true
+ updateTheme(dt)
+ }
+ updateThumb(elapsed)
+ // Only the final spring position is visible. Advance the light by the whole frame.
+ glass?.draw(elapsed)
+ drawTheme()
+ if(changed)render()
+ requestAnimationFrame(animate)
+}
+// The page's sections, in the order of the switch. Each has its own address, so the browser's back
+// button moves between them and a link can open one directly.
+const SECTIONS=['home','photography','contact']
+function changeMode(m){
+ const mode0=mode
+ dragging=false
+ if(held){const f=fanPlace[held.i],at=fanSpot(f.o);f.x=held.x-at.x;f.y=held.y-at.y;held=null}
+ target=null
+ lastInteraction=-Infinity
+ if(!gather&&progress===0)choose()
+ if(!gather&&progress===1)turnToView()
+ if(m===2){if(!gather)gatherFan()}
+ else{
+  // From the fan the cards can go to either layout, so whichever it is takes its place under the fan.
+  if(gather===1)progress=m
+  aim=m
+ }
+ // On the way Home the carousel is already drifting as the cards fly in.
+ velocity=m===0?CRUISE:clamp(velocity,-1,1)
+ // Leaving Home it coasts to a stop the way it was going, without passing to another front card,
+ // so no card backs up before it sets off; animate() centres it once the cards have left it.
+ if(m!==0&&!gather&&progress<1)target=clamp(position+velocity*.1,Math.round(position)-.49,Math.round(position)+.49)
+ else if(m!==0)target=Math.round(position+velocity*.1)
+ if(progress===0||progress===1)progressBack=aim===0
+ if(gather===0||gather===1)gatherBack=m!==2
+ if(m!==1)flips.forEach(f=>f.target=Math.round(f.a/360)*360)
+ mode=m
+ segments.forEach((b,i)=>b.classList.toggle('active',i===m))
+ knob.target=m
+ hello.parentNode.classList.toggle('off',m!==0)
+ photography.parentNode.classList.toggle('off',m!==1)
+ contactTitle.parentNode.classList.toggle('off',m!==2)
+ details.classList.toggle('off',m!==2)
+ if(m===2&&mode0!==2)contactCard.enter()
+ else if(m!==2&&mode0===2)contactCard.leave()
+ if(location.hash.slice(1)!==SECTIONS[m]&&(m||location.hash))location.hash=SECTIONS[m]
+}
+window.addEventListener('hashchange',()=>{
+ const m=Math.max(0,SECTIONS.indexOf(location.hash.slice(1)))
+ if(m===mode)return
+ if(player.classList.contains('open'))closeVideo()
+ changeMode(m)
+})
+const nav=document.querySelector('nav')
+const segments=[...nav.querySelectorAll('button')]
+const SPIN=135 // Degrees per second the light turns round the pill's edge; 0 holds it still.
+// Springs (stiffness, damping) for the pill's two edges. The one in front is quicker, so the pill
+// stretches as it sets off and gathers itself up as it lands. Held, both follow the pointer closely.
+const LEAD=[290,26],TRAIL=[115,18.5],HELD_LEAD=[900,60],HELD_TRAIL=[420,38]
+// p is the pill's position in segments (0 Home, 1 Photography, 2 Contact); left and right are its edges in px.
+const knob={p:0,v:0,target:0,left:{x:0,v:0},right:{x:0,v:0},held:false,dragged:false,startX:0,startP:0,id:null}
+const LAST=segments.length-1
+function segmentAt(p){
+ const i=clamp(Math.floor(p),0,LAST-1),a=segments[i],b=segments[i+1]
+ return {x:lerp(a.offsetLeft,b.offsetLeft,p-i),w:lerp(a.offsetWidth,b.offsetWidth,clamp(p-i,0,1))}
+}
+// The other way round: the position whose left edge is at x.
+function positionAt(x){
+ let i=0
+ while(i<LAST-1&&x>segments[i+1].offsetLeft)i++
+ return i+(x-segments[i].offsetLeft)/(segments[i+1].offsetLeft-segments[i].offsetLeft)
+}
+function restThumb(){
+ const k=knob,{x,w}=segmentAt(k.target)
+ k.left.x=x;k.right.x=x+w;k.left.v=k.right.v=0;k.p=k.target
+}
+function updateThumb(dt){
+ const k=knob,drag=k.held&&k.dragged
+ k.v*=drag?Math.exp(-12*dt):0 // Held still mid-drag, the flick fades.
+ if(calm.matches&&!drag)restThumb()
+ else{
+ const {x,w}=segmentAt(drag?k.p:k.target)
+ const ahead=x+w/2>(k.left.x+k.right.x)/2,lead=drag?HELD_LEAD:LEAD,trail=drag?HELD_TRAIL:TRAIL
+ const pull=(e,to,[stiffness,damping],h)=>{e.v+=((to-e.x)*stiffness-e.v*damping)*h;e.x+=e.v*h}
+ // Small fixed steps keep the springs the same on 60 and 120 Hz screens.
+ const n=Math.max(1,Math.ceil(dt*240)),H=segments[0].offsetHeight
+ for(let i=0;i<n;i++){
+ pull(k.right,x+w,ahead?lead:trail,dt/n)
+ pull(k.left,x,ahead?trail:lead,dt/n)
+ // Never shorter than a circle.
+ if(k.right.x-k.left.x<H){const m=(k.left.x+k.right.x)/2;k.left.x=m-H/2;k.right.x=m+H/2}
+ }
+ // Where it has got to, so it can be picked up mid-glide.
+ if(!drag)k.p=positionAt(k.left.x)
+ }
+}
+// LIGHT AND DARK
+// Everything here follows one number, theme.k: where the switch's pill is, from 0 (light) to 1 (dark).
+// Dragging the pill moves it directly; a click sends it across in ECLIPSE seconds, in one unbroken glide.
+// The wave of light or dark has a momentum of its own: it sets off with the eclipse, flows on after the
+// pill has landed and eases to rest, about WAVE seconds in all.
+const ECLIPSE=.95,WAVE=1.5
+const DAY={page:[248,248,247],ink:[36,36,36],paper:[239,238,233],blank:[226,226,223],faint:[119,119,115]}
+const NIGHT={page:[14,13,12],ink:[237,234,228],paper:[35,33,31],blank:[43,41,38],faint:[152,148,141]}
+const root=document.documentElement,themeButton=document.querySelector('#theme')
+const theme={k:0,u:0,rate:0,target:0,day:1,flow:0,lead:1,held:false,dragged:false,dirty:true,x:0,y:0,reach:1,edge:0,soft:1,centre:0}
+// How far across the pill is after a share u of the time: it eases off and in, and only slackens a little
+// at the eclipse, without ever pausing.
+const crossing=u=>u-.5*Math.sin(2*Math.PI*u)/(2*Math.PI)-.45*Math.sin(4*Math.PI*u)/(4*Math.PI)
+function crossingAt(k){
+ let a=0,b=1
+ for(let i=0;i<24;i++){const m=(a+b)/2;if(crossing(m)<k)a=m;else b=m}
+ return (a+b)/2
+}
+// How dark the page is r pixels from the pill, 0 to 1. Daylight spreads out from the sun with a soft edge.
+const darkness=r=>smooth((r-theme.edge+theme.soft)/(2*theme.soft))
+const darknessAt=(x,y)=>darkness(Math.hypot(x-theme.x,y-theme.y))
+const blendColour=(name,n)=>DAY[name].map((v,i)=>lerp(v,NIGHT[name][i],n))
+const rgb=c=>`rgb(${c.map(v=>Math.round(v)).join(' ')})`
+// The colour of a photo's edge, and the words' colour, which turns over a narrower band than the page.
+const edgeColour=n=>n<.5?`rgb(0 0 0/${(.05*(1-2*n)).toFixed(3)})`:`rgb(255 255 255/${(.1*(2*n-1)).toFixed(3)})`
+const inkAt=n=>smooth((n-.25)/.5)
+// The wave as a gradient round (x,y), coloured by how dark it is at each distance.
+// Its colours keep their fractions: rounded to whole steps they'd show as faint rings.
+const fine=c=>`color(srgb ${c.map(v=>(clamp(v,0,255)/255).toFixed(5)).join(' ')})`
+const waveGradient=(x,y,colour)=>`radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px,${Array.from({length:33},(_,i)=>`${fine(colour(darkness(theme.reach*i/32)))} ${(theme.reach*i/32).toFixed(1)}px`).join(',')})`
+// The titles' words, wrapped so the wave can sweep through the letters.
+const titleWords=[hello,photography,contactTitle].map(el=>{
+ const b=document.createElement('b')
+ b.append(...el.childNodes);el.append(b)
+ return b
+})
+// The page's colour, a little warm half way, like dusk.
+const pageColour=n=>blendColour('page',n).map((v,i)=>v+[18,11,0][i]*4*n*(1-n))
+function layoutTheme(){
+ eclipse?.layout()
+ theme.dirty=true
+}
+function paintPage(){
+ const t=theme,r=themeButton.getBoundingClientRect(),W=innerWidth,H=innerHeight,moving=t.day>0&&t.day<1
+ const boxes=titleWords.map(b=>moving&&!b.closest('.off')&&b.parentNode.getBoundingClientRect()),d=details.getBoundingClientRect()
+ t.x=r.left+lerp(TOGGLE.start,r.width-TOGGLE.start,t.k);t.y=r.top+r.height/2
+ t.reach=Math.hypot(Math.max(t.x,W-t.x),Math.max(t.y,H-t.y))
+ t.soft=t.reach*.75
+ t.edge=lerp(-t.soft,t.reach+t.soft,t.day)
+ // Colours for the part of the page at (x,y), which turns as the wave gets there.
+ const shade=(el,x,y)=>{
+  const n=darknessAt(x,y),ink=inkAt(n)
+  put(el,'--page',rgb(pageColour(n)))
+  put(el,'--ink',rgb(blendColour('ink',ink)));put(el,'--faint',rgb(blendColour('faint',ink)))
+  put(el,'--paper',rgb(blendColour('paper',n)));put(el,'--blank',rgb(blendColour('blank',n)))
+  put(el,'--edge',edgeColour(n))
+  put(el,'--cast',lerp(.082,.5,n).toFixed(3));put(el,'--cast2',lerp(.031,.3,n).toFixed(3))
+  return n
+ }
+ const n=t.centre=shade(root,W/2,H*.55)
+ put(root,'--page0',`rgb(${pageColour(n).map(v=>Math.round(v)).join(' ')} / 0)`)
+ put(root,'--bar',n<.5?'#0003':'#fff4')
+ put(root,'colorScheme',n<.5?'light':'dark')
+ // Before the first layout the cards have no places yet, and take the page's colours.
+ if(w)cards.forEach((el,i)=>{
+  const x=w/2+(el._x??0),y=stage.offsetTop+h/2+(el._y??0)
+  shade(el,x,y)
+  if(copies[i])shade(copies[i],x,y)
+ })
+ shade(details,d.left+d.width/2,d.top+d.height/2)
+ put(document.body,'backgroundImage',moving?waveGradient(t.x,t.y,pageColour):'none')
+ titleWords.forEach((b,i)=>{
+  const q=boxes[i]
+  // Home's title is upright; the others are turned on their side, so across for them is up the page. The
+  // word's own box starts a little outside the line's, by its padding.
+  const pad=q&&parseFloat(getComputedStyle(b).paddingLeft),top=q&&b.offsetTop
+  put(b,'backgroundImage',q?waveGradient((i?q.bottom-t.y:t.x-q.left)+pad,(i?t.x-q.left:t.y-q.top)-top,n=>blendColour('ink',inkAt(n))):'none')
+  put(b,'color',q?'transparent':'')
+ })
+ put(themeButton,'--k',t.k)
+}
+function updateTheme(dt){
+ const t=theme
+ if(!(t.held&&t.dragged)&&t.u!==t.target){
+  if(calm.matches)t.u=t.target
+  // Sent back part way, it slows and turns round.
+  t.rate+=(Math.sign(t.target-t.u)/ECLIPSE-t.rate)*(1-Math.exp(-dt/.05))
+  const next=clamp(t.u+t.rate*dt,0,1)
+  if(next===t.target||(next-t.target)*(t.u-t.target)<=0){t.u=t.target;t.rate=0}else t.u=next
+  t.k=clamp(crossing(t.u),0,1)
+  t.dirty=true
+ }
+ // The wave follows the pill like a weight on a soft spring, and the spring's other end is eased too, so
+ // it gathers speed as gently as it loses it and never starts, stops or turns abruptly.
+ const to=1-smooth(t.k)
+ if(t.day!==to){
+  const pull=11/WAVE
+  t.lead+=(to-t.lead)*(1-Math.exp(-pull*dt))
+  t.flow+=((t.lead-t.day)*pull*pull-2*pull*t.flow)*dt
+  t.day=clamp(t.day+t.flow*dt,0,1)
+  if(calm.matches||Math.abs(to-t.day)<.0008&&Math.abs(t.flow)<.01){t.day=t.lead=to;t.flow=0}
+  t.dirty=true
+ }
+}
+function drawTheme(){
+ if(!theme.dirty)return
+ theme.dirty=false
+ paintPage()
+ eclipse?.draw()
+}
+function setTheme(dark){
+ theme.target=+dark
+ themeButton.setAttribute('aria-checked',dark)
+ try{localStorage.setItem('theme',dark?'dark':'light')}catch{}
+}
+// The pill's margin inside the groove, its width over its height, and where its middle rests from the end.
+const TOGGLE={pad:4,wide:1.26,start:4+38*1.26/2}
+const ECLIPSE_GLASS=`
+precision highp float;
+uniform vec2 size;      // canvas size, CSS px
+uniform float ratio;    // device pixels per CSS px
+uniform vec4 track;     // x, y, width, height
+uniform vec4 pill;      // centre x, centre y, half width, half height
+uniform float start;    // how far the pill's middle rests from either end
+uniform float k;        // 0 light, 1 dark
+uniform vec2 flood;     // how far daylight has spread, and how soft its edge is
+
+vec3 capsule(vec2 p,vec2 c,vec2 h){
+ vec2 q=p-c;
+ q.x-=clamp(q.x,-(h.x-h.y),h.x-h.y);
+ float l=length(q);
+ return vec3(l-h.y,l>0.?q/l:vec2(0.,-1.));
+}
+float fill(float d){return clamp(.5-d*ratio,0.,1.);}
+float ramp(float a,float b,float v){v=clamp((v-a)/(b-a),0.,1.);return v*v*(3.-2.*v);}
+float bump(float a,float centre,float width){
+ float d=(mod(a-centre+180.,360.)-180.)/width;
+ return exp(-d*d);
+}
+void over(inout vec4 c,vec3 rgb,float a){c=vec4(rgb*a,a)+c*(1.-a);}
+// Eight rays from r0 to r1 out from the middle.
+float rays(vec2 q,float r0,float r1,float thick){
+ float a=atan(q.y,q.x),s=.7853982;
+ a=mod(a+s*.5,s)-s*.5;
+ vec2 v=length(q)*vec2(cos(a),sin(a));
+ v.x-=clamp(v.x,r0,r1);
+ return length(v)-thick;
+}
+// The moon: a disc with a bite taken by another, off to the upper right.
+float crescent(vec2 q,float R,vec2 off,float bite){return max(length(q)-R,bite-length(q-off));}
+
+void main(){
+ vec2 p=vec2(gl_FragCoord.x/ratio,size.y-gl_FragCoord.y/ratio);
+ float H=pill.w*2.,R=H*.205;
+ vec2 q=p-pill.xy;
+ float n=ramp(-1.,1.,(length(q)-flood.x)/flood.y); // how dark it is here
+ vec3 gold=vec3(1.,.80,.50),pale=vec3(1.,.97,.91),soot=vec3(.15,.125,.11);
+
+ // The groove, by day and by night.
+ vec3 t=capsule(p,track.xy+track.zw*.5,track.zw*.5);
+ float in0=fill(t.x),y=(p.y-track.y)/track.w,rim=exp(-pow((t.x+.6)/.65,2.));
+ vec4 day=vec4(0.),night=vec4(0.);
+ over(day,vec3(0.),in0*(.075+.05*exp(min(t.x,0.)/2.4)*max(-t.z,0.)+.025*exp(-y*5.)));
+ over(day,vec3(1.),.75*rim*max(t.z,0.));
+ over(day,vec3(0.),.07*rim*max(-t.z,0.));
+ over(night,pale,in0*(.045+.045*y));
+ over(night,pale,rim*(.2+.28*abs(t.z)));
+ vec4 c=mix(day,night,n);
+
+ // The side the pill isn't on: an outlined sun by night, an outlined moon by day.
+ vec3 ink=mix(vec3(.2),pale,n);
+ vec2 s=p-vec2(track.x+start,pill.y),m=p-vec2(track.x+track.z-start,pill.y);
+ float sun=max(fill(abs(length(s)-R*.44)-.55),fill(rays(s,R*.82,R*1.08,.5)));
+ over(c,ink,sun*.62*ramp(.8,1.,k));
+ float moon=fill(abs(crescent(m,R*.86,R*vec2(.46,-.42),R*.74))-.55);
+ over(c,ink,moon*.62*ramp(.2,0.,k));
+
+ // The pill's shadow.
+ vec3 g=capsule(p,pill.xy,pill.zw);
+ float inside=fill(g.x);
+ float s1=capsule(p,pill.xy+vec2(0.,H*.02),pill.zw).x,s2=capsule(p,pill.xy+vec2(0.,H*.06),pill.zw).x;
+ over(c,vec3(0.),(1.-inside)*mix(1.,2.6,n)*(.09*exp(-max(s1,0.)/(H*.03))+.07*exp(-max(s2,0.)/(H*.08))));
+
+ // The glass. Two lights on its edge turn as it travels.
+ float d=max(-g.x,0.)/H,a=degrees(atan(g.z,g.y)),turn=(1.-k)*70.;
+ float lights=bump(a,-138.+turn,34.)+bump(a,42.+turn,30.);
+ vec2 f=q/H;
+ vec3 lit=mix(mix(vec3(.93),vec3(.855,.85,.84)+.13*lights,ramp(.0,.05,d)),vec3(.982,.98,.975),ramp(.06,.17,d));
+ lit-=vec3(.02,.022,.026)*ramp(-.3,.5,f.y);
+ vec3 dim=vec3(.075,.071,.067)+vec3(.085,.08,.074)*ramp(.1,-.5,f.y)
+  +vec3(.12,.11,.10)*exp(-d/.045)*(.35+lights)
+  +vec3(.07,.068,.065)*exp(-dot(f-vec2(-.36,.24),f-vec2(-.36,.24))/.016)
+  +vec3(.06,.058,.055)*exp(-dot(f-vec2(.1,-.36),f-vec2(.1,-.36))/.02);
+ float hair=exp(-pow((g.x+.7)/.7,2.));
+ lit=mix(lit,vec3(1.),hair*(.25+.7*min(lights,1.)));
+ dim=mix(dim,mix(gold,pale,.6),hair*(.2+.75*min(lights,1.)));
+ // The pill turns with the eclipse itself, ahead of the page.
+ n=ramp(.08,.5,k);
+ vec3 col=mix(lit,dim,n);
+
+ // The eclipse. The bite slides over the moon until only a ring of light shows round it, a bead of sun
+ // breaks out, and then the dark disc draws in and puts out rays.
+ float open=ramp(.6,.97,k),draw=ramp(.42,.04,k),grow=ramp(.43,.2,k);
+ float whole=ramp(.74,.56,k)*ramp(.27,.42,k);
+ vec2 off=R*.66*open*vec2(.74,-.67);
+ float bite=R*mix(.88,.9,open),l=length(q);
+ col+=gold*.42*whole*exp(-max(l-R,0.)/(R*.55))*step(bite,l);
+ float disc=mix(bite,R*.6,draw);
+ col=mix(col,mix(soot,vec3(.03,.026,.022),n),fill(length(q-off)-disc)*ramp(.9,.64,k));
+ vec3 ring=mix(mix(gold,pale,clamp(.5+(q.x-q.y)/(2.6*R),0.,1.)),vec3(.99,.975,.95),open);
+ col=mix(col,ring,fill(crescent(q,R,off,bite))*ramp(.28,.4,k));
+ float ray=fill(rays(q,disc+R*.3*grow,disc+R*(.3*grow+.3*grow),R*.085));
+ col=mix(col,mix(soot,ring,ramp(.25,.95,n)),ray*ramp(0.,.25,grow));
+ vec2 bead=q-R*.94*vec2(.83,-.56);
+ float flash=exp(-pow((k-.5)/.075,2.));
+ col+=pale*flash*(1.1*exp(-dot(bead,bead)/(R*R*.03))+.35*exp(-length(bead)/(R*.32)));
+
+ over(c,clamp(col,0.,1.),inside);
+ gl_FragColor=c;
+}`
+function makeEclipse(){
+ const canvas=document.createElement('canvas')
+ const gl=canvas.getContext('webgl',{premultipliedAlpha:true,antialias:false})
+ if(!gl)return null
+ const program=gl.createProgram()
+ for(const [type,source] of [[gl.VERTEX_SHADER,'attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}'],[gl.FRAGMENT_SHADER,ECLIPSE_GLASS]]){
+  const s=gl.createShader(type)
+  gl.shaderSource(s,source);gl.compileShader(s);gl.attachShader(program,s)
+ }
+ gl.bindAttribLocation(program,0,'v')
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null
+ gl.useProgram(program)
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)
+ gl.enableVertexAttribArray(0)
+ gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
+ const u={}
+ for(const name of ['size','ratio','track','pill','start','k','flood'])u[name]=gl.getUniformLocation(program,name)
+ themeButton.append(canvas)
+ themeButton.classList.add('gl')
+ const margin=16
+ let W,H,dpr
+ function layout(){
+  W=themeButton.offsetWidth;H=themeButton.offsetHeight;dpr=Math.min(devicePixelRatio||1,3)
+  canvas.style.cssText=`left:${-margin}px;top:${-margin}px;width:${W+2*margin}px;height:${H+2*margin}px`
+  canvas.width=Math.round((W+2*margin)*dpr);canvas.height=Math.round((H+2*margin)*dpr)
+  gl.viewport(0,0,canvas.width,canvas.height)
+ }
+ function draw(){
+  const {k,edge,soft}=theme
+  // It swells a little on the way over.
+  const half=(H/2-TOGGLE.pad)*(1+.05*Math.sin(Math.PI*k))
+  gl.uniform2f(u.size,W+2*margin,H+2*margin)
+  gl.uniform1f(u.ratio,dpr)
+  gl.uniform4f(u.track,margin,margin,W,H)
+  gl.uniform4f(u.pill,margin+lerp(TOGGLE.start,W-TOGGLE.start,k),margin+H/2,half*TOGGLE.wide,half)
+  gl.uniform1f(u.start,TOGGLE.start)
+  gl.uniform1f(u.k,k)
+  gl.uniform2f(u.flood,edge,soft)
+  gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+ canvas.addEventListener('webglcontextlost',()=>{eclipse=null;themeButton.classList.remove('gl');canvas.remove()})
+ return {layout,draw}
+}
+let eclipse=makeEclipse()
+// The last choice is remembered; a first visit starts light.
+if(root.classList.contains('dark')){theme.k=theme.u=theme.target=1;theme.day=theme.lead=0;themeButton.setAttribute('aria-checked',true)}
+root.classList.remove('dark')
+layoutTheme()
+drawTheme()
+window.addEventListener('resize',layoutTheme)
+themeButton.addEventListener('pointerdown',e=>{
+ if(e.button!==0||theme.held)return
+ Object.assign(theme,{held:true,dragged:false,id:e.pointerId,startX:e.clientX,startK:theme.k,lastX:e.clientX,lastT:performance.now(),flick:0})
+ themeButton.setPointerCapture(e.pointerId)
+})
+themeButton.addEventListener('pointermove',e=>{
+ const t=theme
+ if(!t.held||e.pointerId!==t.id)return
+ if(!t.dragged){
+  if(Math.abs(e.clientX-t.startX)<4)return
+  // Pick the pill up from wherever it is.
+  t.dragged=true;t.startX=e.clientX;t.startK=t.k
+ }
+ const span=themeButton.offsetWidth-2*TOGGLE.start,now=performance.now()
+ t.k=clamp(t.startK+(e.clientX-t.startX)/span,0,1)
+ t.flick=lerp(t.flick,(e.clientX-t.lastX)/span/Math.max(.008,(now-t.lastT)/1000),.4)
+ t.lastX=e.clientX;t.lastT=now
+ t.dirty=true
+})
+function dropTheme(e){
+ const t=theme
+ if(!t.held||e.pointerId!==t.id)return
+ t.held=false
+ if(!t.dragged)return
+ if(performance.now()-t.lastT>80)t.flick=0
+ t.u=crossingAt(t.k);t.rate=0
+ setTheme(t.k+t.flick*.12>.5)
+}
+themeButton.addEventListener('pointerup',dropTheme)
+themeButton.addEventListener('pointercancel',dropTheme)
+// Clicks, taps, the keyboard and screen readers all arrive here; the click that ends a drag doesn't count.
+themeButton.addEventListener('click',e=>{
+ if(theme.dragged&&e.detail!==0){theme.dragged=false;return}
+ setTheme(!theme.target)
+})
+const GLASS=`
+precision highp float;
+uniform vec2 size;      // canvas size, CSS px
+uniform float ratio;    // device pixels per CSS px
+uniform vec4 track;     // x, y, width, height
+uniform vec4 pill;      // centre x, centre y, half width, half height
+uniform float spin;     // degrees the light has turned
+uniform float speed;    // pill heights per second, signed
+uniform float night;    // 0 light, 1 dark
+uniform sampler2D words;
+
+// Distance to a capsule's edge (negative inside), with the direction its edge faces there.
+vec3 capsule(vec2 p,vec2 c,vec2 h){
+ vec2 q=p-c;
+ q.x-=clamp(q.x,-(h.x-h.y),h.x-h.y);
+ float l=length(q);
+ return vec3(l-h.y,l>0.?q/l:vec2(0.,-1.));
+}
+float bump(float a,float centre,float width){
+ float d=(mod(a-centre+180.,360.)-180.)/width;
+ return exp(-d*d);
+}
+// The room the bevel reflects: two lights and the dark gap between them, by direction.
+float room(float a){
+ return 94.8*bump(a,0.,8.4)+38.6*bump(a,134.8,9.9)
+ -28.3*bump(a,174.2,21.7)-45.8*bump(a,247.4,30.4)+3.*bump(a,212.7,10.4);
+}
+// A strong reflection turns one way and a fainter mirrored one turns the other; they flare as they cross.
+float reflection(float a,float split){
+ return room(a-spin-split)+.35*room(34.6-a-spin+split*.65);
+}
+float word(vec2 p){return texture2D(words,(p-track.xy)/track.zw).r*step(abs(p.x-track.x-track.z*.5),track.z*.5);}
+
+void main(){
+ vec2 p=vec2(gl_FragCoord.x/ratio,size.y-gl_FragCoord.y/ratio);
+ float H=pill.w*2.,px=1./ratio;
+
+ // The groove, as colour and alpha over the page.
+ vec3 t=capsule(p,track.xy+track.zw*.5,track.zw*.5);
+ float inTrack=smoothstep(px*.5,-px*.5,t.x),y=(p.y-track.y)/track.w;
+ float dark=inTrack*(.085+.05*exp(t.x/(H*.05))*max(-t.z,0.)+.03*exp(-y*5.));
+ dark+=.06*smoothstep(1.2,0.,abs(t.x))*max(-t.z,0.);
+ float light=.8*smoothstep(1.2,0.,abs(t.x))*max(t.z,0.);
+ float ink=word(p)*.46;
+
+ // The pill's shadow: tight at the edge, softer below, trailing behind when it moves.
+ float s1=capsule(p,pill.xy+vec2(-speed*H*.006,H*.02),pill.zw).x;
+ float s2=capsule(p,pill.xy+vec2(-speed*H*.014,H*.05),pill.zw).x;
+ float shadow=.09*exp(-max(s1,0.)/(H*.03))+.06*exp(-max(s2,0.)/(H*.07));
+ dark=1.-(1.-dark)*(1.-shadow)*(1.-ink);
+ vec4 under=vec4(vec3(light),light+dark*(1.-light));
+ // By night the groove is a faint pane with a lit rim, and its words are pale.
+ float pane=inTrack*(.06+.04*y)+.3*smoothstep(1.2,0.,abs(t.x+.5))*(.45+.55*abs(t.z));
+ pane=mix(pane,.93,word(p)*.62);
+ float gloom=min(1.,shadow*2.6);
+ under=mix(under,vec4(vec3(pane)*(1.-gloom),1.-(1.-pane)*(1.-gloom)),night);
+
+ vec3 g=capsule(p,pill.xy,pill.zw);
+ float inside=smoothstep(px*.5,-px*.5,g.x);
+ float d=max(-g.x,0.)/H;               // depth in from the edge, in pill heights
+ vec2 n=g.yz;
+ float a=degrees(atan(n.y,n.x));
+
+ // Bevel: a pale lip, then the coloured band, easing into the flat face.
+ vec3 band=vec3(225.,225.,224.)+vec3(reflection(a,5.67),reflection(a,0.),reflection(a,-5.67));
+ vec3 col=mix(vec3(240.),band,smoothstep(.012,.055,d));
+ col=mix(col,vec3(251.,251.,250.),smoothstep(.085,.148,d));
+
+ vec3 dim=vec3(50.,48.,46.)+.55*(band-vec3(225.,225.,224.));
+ dim=mix(vec3(78.,75.,72.),dim,smoothstep(.012,.055,d));
+ dim=mix(dim,vec3(45.,43.,41.)-10.*(p.y-pill.y)/H,smoothstep(.085,.148,d));
+ col=mix(col,dim,night);
+
+ // Words seen through the glass. The face is clear; the bevel throws back what lies further in,
+ // a little differently for each colour.
+ float b=1.-smoothstep(0.,.15,d);
+ vec3 push=H*b*b*vec3(.285,.295,.305);
+ vec3 seen=vec3(word(p-n*push.r),word(p-n*push.g),word(p-n*push.b));
+ col=mix(col,vec3(mix(36.,240.,night)),seen);
+
+ // Hairline catching the light from above.
+ float line=smoothstep(1.4,.2,abs(g.x+.7));
+ col=mix(col,vec3(255.),line*(.25+.6*smoothstep(.3,-1.,n.y))*mix(1.,.55,night));
+
+ gl_FragColor=mix(under,vec4(min(col,255.)/255.,1.),inside);
+}`
+function makeGlass(){
+ const canvas=document.createElement('canvas')
+ const gl=canvas.getContext('webgl',{premultipliedAlpha:true,antialias:false})
+ if(!gl)return null
+ const program=gl.createProgram()
+ for(const [type,source] of [[gl.VERTEX_SHADER,'attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}'],[gl.FRAGMENT_SHADER,GLASS]]){
+ const s=gl.createShader(type)
+ gl.shaderSource(s,source);gl.compileShader(s);gl.attachShader(program,s)
+ }
+ gl.bindAttribLocation(program,0,'v')
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null
+ gl.useProgram(program)
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)
+ gl.enableVertexAttribArray(0)
+ gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)
+ const u={}
+ for(const k of ['size','ratio','track','pill','spin','speed','night'])u[k]=gl.getUniformLocation(program,k)
+ nav.append(canvas)
+ nav.classList.add('gl')
+ let W,H,h,margin,dpr,spin=0
+ function layout(){
+ W=nav.offsetWidth;H=nav.offsetHeight;h=segments[0].offsetHeight
+ margin=Math.ceil(h*.5);dpr=Math.min(devicePixelRatio||1,3)
+ canvas.style.cssText=`left:${-margin}px;top:${-margin}px;width:${W+2*margin}px;height:${H+2*margin}px`
+ canvas.width=Math.round((W+2*margin)*dpr);canvas.height=Math.round((H+2*margin)*dpr)
+ gl.viewport(0,0,canvas.width,canvas.height)
+ const c=document.createElement('canvas'),x=c.getContext('2d'),style=getComputedStyle(segments[0])
+ c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)
+ x.fillRect(0,0,c.width,c.height)
+ // Drawn at full size on whole pixels: Safari's engine shaves the tails off letters placed between them.
+ x.fillStyle='#fff'
+ x.font=`${style.fontWeight} ${parseFloat(style.fontSize)*dpr}px ${style.fontFamily}`
+ if('letterSpacing' in x)x.letterSpacing=parseFloat(style.letterSpacing)*dpr+'px'
+ const capital=x.measureText('S').actualBoundingBoxAscent
+ for(const b of segments)x.fillText(b.textContent,Math.round((b.offsetLeft+b.offsetWidth/2)*dpr-x.measureText(b.textContent).width/2),Math.round((H*dpr+capital)/2))
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)
+ }
+ function draw(dt){
+ if(!calm.matches)spin=(spin+SPIN*dt)%360
+ const {left,right}=knob
+ gl.uniform2f(u.size,W+2*margin,H+2*margin)
+ gl.uniform1f(u.ratio,dpr)
+ gl.uniform4f(u.track,margin,margin,W,H)
+ gl.uniform4f(u.pill,margin+(left.x+right.x)/2,margin+H/2,(right.x-left.x)/2,h/2)
+ gl.uniform1f(u.spin,spin)
+ gl.uniform1f(u.night,darknessAt(nav.offsetLeft+W/2,nav.offsetTop+H/2))
+ gl.uniform1f(u.speed,clamp((left.v+right.v)/2/h,-12,12))
+ gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+ canvas.addEventListener('webglcontextlost',()=>{glass=null;nav.classList.remove('gl');canvas.remove()})
+ return {layout,draw}
+}
+let glass=makeGlass()
+function layoutSwitch(){
+ glass?.layout()
+ restThumb()
+ glass?.draw(0)
+}
+layoutSwitch()
+window.addEventListener('resize',layoutSwitch)
+nav.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return
+ const k=knob
+ k.held=true;k.dragged=false;k.id=e.pointerId
+ k.pressX=e.clientX
+ // Pressing an option sends the pill gliding straight to it; release confirms it.
+ const i=segmentUnder(e.clientX)
+ if(i>=0)k.target=i
+ nav.setPointerCapture(e.pointerId)
+})
+// Which option is under a screen x. Pointer capture makes event targets point at the nav itself.
+function segmentUnder(x){
+ return segments.findIndex(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<r.right})
+}
+nav.addEventListener('pointermove',e=>{
+ const k=knob
+ if(!k.held||e.pointerId!==k.id)return
+ if(!k.dragged){
+ if(Math.abs(e.clientX-k.pressX)<4)return
+ // Pick the pill up from wherever it is, even mid-glide.
+ k.dragged=true;k.startX=e.clientX;k.startP=segmentAt(k.p).x
+ }
+ // The pill follows the pointer, with rubber-band resistance past either end.
+ let p=positionAt(k.startP+e.clientX-k.startX)
+ if(p<0)p=p/(1-p*12)
+ if(p>LAST)p=LAST+(p-LAST)/(1+(p-LAST)*12)
+ const now=performance.now()
+ if(k.last)k.v=lerp(k.v,(p-k.p)/Math.max(.008,(now-k.last)/1000),.4)
+ k.last=now;k.p=p
+})
+function letGo(e){
+ const k=knob
+ if(!k.held||e.pointerId!==k.id)return
+ k.held=false;k.last=null
+ let m
+ if(k.dragged)m=clamp(Math.round(k.p+k.v*.08),0,LAST)
+ else m=k.target
+ k.target=m
+ if(m!==mode)changeMode(m)
+}
+nav.addEventListener('pointerup',letGo)
+nav.addEventListener('pointercancel',letGo)
+// Keyboard presses arrive as clicks with no pointer behind them.
+segments.forEach((b,i)=>b.onclick=e=>{if(e.detail===0&&i!==mode)changeMode(i)})
+function step(n){
+ target=(target??Math.round(position))+n
+ velocity=0
+}
+stage.addEventListener('pointerdown',e=>{
+ if(e.button!==0||dragging)return
+ // A tap in the grid opens a card's photo; it shouldn't hold the spiral's drift.
+ if(mode===0)lastInteraction=performance.now()
+ hover(-1)
+ wasMoving=Math.abs(velocity)>.45
+ velocity=0;target=null
+ selected=cards.indexOf(e.target)
+ startX=e.clientX;startY=e.clientY
+ origin=position
+ dragging=true;moved=false;axis=null
+ pointerId=e.pointerId
+ samples=[{t:performance.now(),p:position}]
+ stage.setPointerCapture(pointerId)
+})
+stage.addEventListener('pointermove',e=>{
+ if(!dragging&&e.pointerType==='mouse')hover(cards.indexOf(e.target),e)
+ if(!dragging||e.pointerId!==pointerId)return
+ if(mode===1){
+ // In the grid, dragging a card sideways turns it over, following the pointer.
+ if(selected<0)return
+ const dx=e.clientX-startX
+ if(!moved&&Math.abs(dx)<4)return
+ const f=flips[selected],now=performance.now()
+ if(!moved)flipping={i:selected,start:f.a,t:now,a:f.a}
+ moved=true
+ // Dragging across the card's full width turns it half way round.
+ f.a=flipping.start+dx/cards[selected]._w*180
+ // Dragging up or down tips the card toward or away from the viewer as it turns.
+ f.x=clamp(-(e.clientY-startY)/cards[selected]._h*40,-25,25)
+ f.v=lerp(f.v,(f.a-flipping.a)/Math.max(.008,(now-flipping.t)/1000),.4)
+ flipping.t=now;flipping.a=f.a
+ render()
+ return
+ }
+ const dx=startX-e.clientX,dy=startY-e.clientY
+ if(!moved&&Math.hypot(dx,dy)<4)return
+ if(mode===2){
+  moved=true
+  // Carrying one of the fan's cards: it follows the pointer, and takes the slot it's over.
+  if(selected<0||gather!==1||!fan.cards.includes(selected))return
+  if(!held){
+   const el=cards[selected]
+   // It starts from where it lies and eases onto the pointer, so the pick-up never jumps.
+   held={i:selected,x0:el._x,y0:el._y,x:el._x,y:el._y,vx:0,vy:0}
+   fanZ[selected]=++fanTop
+   hover(-1)
+  }
+  held.tx=held.x0-dx;held.ty=held.y0-dy
+  // It takes a neighbour's slot only once well past the halfway point between them, so a card held
+  // near the line doesn't send the others back and forth.
+  const n=fan.cards.length,was=fan.cards.indexOf(selected),at=(held.tx-fan.x)/(cw*.48*fan.scale)+(n-1)/2
+  if(Math.abs(at-was)>.62){
+   const k=clamp(Math.round(at),0,n-1)
+   if(k!==was){fan.cards.splice(was,1);fan.cards.splice(k,0,selected)}
+  }
+  // animate() moves it on the next frame, so the pointer's events, however many, never outpace the screen.
+  return
+ }
+ if(!axis)axis=Math.abs(dx)>Math.abs(dy)?'x':'y'
+ moved=true
+ const distance=axis==='x'?dx:dy
+ const sensitivity=axis==='x'?clamp(w*.22,85,155):clamp(h*.19,70,125)
+ position=origin+distance/sensitivity
+ const now=performance.now()
+ samples.push({t:now,p:position})
+ while(samples.length>2&&now-samples[0].t>100)samples.shift()
+ render()
+})
+function release(e,cancelled=false){
+ if(!dragging||e.pointerId!==pointerId)return
+ dragging=false
+ if(stage.hasPointerCapture(pointerId))stage.releasePointerCapture(pointerId)
+ pointerId=null
+ if(mode===2){
+ if(held){
+  // Let go, the card heads back to its slot from where it is, carried on a little by a throw.
+  const f=fanPlace[held.i],at=fanSpot(f.o)
+  Object.assign(f,{x:held.x-at.x,y:held.y-at.y,vx:clamp(held.vx*.35,-1200,1200),vy:clamp(held.vy*.35,-1200,1200)})
+  held=null
+  return
+ }
+ if(!moved&&!cancelled&&selected>=0)openVideo(selected)
+ return
+ }
+ if(mode===1){
+ if(selected<0)return
+ const f=flips[selected]
+ if(moved){
+ // Settle on whichever side it's nearest, carried a little by a flick, at most one turn on.
+ const start=Math.round(flipping.start/180)*180
+ flipping=null
+ const flick=cancelled?f.a:f.a+clamp(f.v*.15,-180,180)
+ f.target=Math.round(flick/180)*180
+ if(Math.abs(f.target-start)>180)f.target=start+Math.sign(f.target-start)*180
+ }
+ else if(cancelled)return
+ // A tap on a card showing its back turns it face up; on its front, opens the photo.
+ else if(Math.round(f.target/180)%2)f.target+=180
+ else openVideo(selected)
+ return
+ }
+ if(cancelled){velocity=0;target=Math.round(position);return}
+ if(!moved){
+ if(wasMoving){target=Math.round(position);return}
+ if(selected>=0){
+ let difference=wrap(selected-position+N/2,N)-N/2
+ // Tapping the centered card plays it; tapping another brings it to the center.
+ if(Math.abs(difference)<.08){target=Math.round(position);openVideo(selected)}
+ else target=position+difference
+ }else target=Math.round(position)
+ return
+ }
+ const now=performance.now()
+ const last=samples[samples.length-1]
+ const first=samples.find(s=>now-s.t<=110)??last
+ const elapsed=(last.t-first.t)/1000
+ const pause=now-last.t
+ velocity=elapsed>.003?(last.p-first.p)/elapsed:0
+ velocity*=Math.exp(-Math.max(0,pause-16)/32)
+ velocity=clamp(velocity*1.12,-27,27)
+ if(Math.abs(velocity)<.48){
+ target=Math.round(position+velocity*.12)
+ }else target=null
+}
+stage.addEventListener('pointerleave',()=>hover(-1))
+stage.addEventListener('pointerup',e=>release(e))
+stage.addEventListener('pointercancel',e=>release(e,true))
+stage.addEventListener('lostpointercapture',e=>{
+ if(dragging)release(e,true)
+})
+stage.addEventListener('wheel',e=>{
+ if(mode!==0||dragging)return
+ lastInteraction=performance.now()
+ e.preventDefault()
+ const delta=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX
+ const scale=e.deltaMode===1?16:e.deltaMode===2?300:1
+ target=null
+ velocity=clamp(velocity+delta*scale*.032,-24,24)
+},{passive:false})
+window.addEventListener('keydown',e=>{
+ if(player.classList.contains('open')){
+ if(e.key==='Escape')closeVideo()
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();browsePhoto(e.key==='ArrowRight'?1:-1)}
+ return
+ }
+ // Enter on either switch works that switch; it shouldn't open a photo as well.
+ if(e.key==='Enter'&&e.target.closest?.('nav,#theme'))return
+ // A long grid scrolls from the keyboard too.
+ const screens={ArrowDown:.35,ArrowUp:-.35,PageDown:.85,PageUp:-.85,' ':e.shiftKey?-.85:.85,Home:-1e4,End:1e4}[e.key]
+ if(stage.classList.contains('scroll')&&screens&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!(e.key===' '&&e.target.closest?.('button'))){
+ e.preventDefault()
+ stage.scrollBy({top:screens*h,behavior:calm.matches?'auto':'smooth'})
+ return
+ }
+ // Only the carousel's own keys pause its drift, not modifiers or shortcuts like Cmd+C.
+ if(mode!==0||e.metaKey||e.ctrlKey||e.altKey||!['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Enter'].includes(e.key))return
+ lastInteraction=performance.now()
+ if(['ArrowRight','ArrowDown'].includes(e.key))step(1)
+ if(['ArrowLeft','ArrowUp'].includes(e.key))step(-1)
+ if(e.key==='Enter')openVideo(wrap(Math.round(position),N))
+})
+// ======== Contact's card ========
+// Tests/profile-card.html is the same card on its own. Everything here keeps to itself: the rest of the page
+// only tells it where to lie, and when its section comes and goes.
+const contactCard=(()=>{
+// Things to play with.
+// It lands like metal, but turns over easily in the hand.
+const STIFF=110,DAMP=18.5 // the spring that turns the card: higher STIFF is lighter and quicker, lower DAMP wobbles more
+const GRIP=500           // how closely it keeps up with the hand that drags it: lower is heavier
+const REACH=.7           // how far to drag it to turn it over, in card widths
+const LIFT=.26           // how far it rises off the page half way round, in card widths
+const TILT=4             // how far the front leans toward the pointer, in degrees
+const THICK=.018         // how thick the card is, in card widths
+const ROUND=.09          // how rounded its edge is: 0 is square cut, .5 is fully round
+const TEXTURE=.3         // how strong the paper's grain is to begin with, 0 to 1
+const TURN_BACK=true     // whether the card turns back to the front once a message has gone
+
+// The throw. Lengths are in card widths.
+const GRAVITY=27         // lower floats, higher slaps down
+const SLIDE=.14          // friction with the table: lower slides further
+const BOUNCE=.56         // how much of its speed a corner keeps when it hits, 0 to 1
+const TUMBLES=.06        // how often it turns right over in the air, 0 never to 1 always
+const ASKEW=3            // how crooked it may come to rest, in degrees
+const THROWN_AFTER=420   // how long after Contact is chosen, in milliseconds, while the photos gather
+
+// The light on the glass: where it comes from, in degrees, and how far it travels as the card tilts.
+const LIGHT=62,SWING=5
+const SHIMMER=.6         // how strong the light across the face of the card is, 0 to 1
+
+
+const $=s=>details.querySelector(s)
+const card=$('#card'),flip=$('#flip'),front=$('#front'),back=$('#back'),drop=$('#drop'),lifted=$('#lifted'),cast=$('#lifted i'),form=$('form')
+
+// ---- The glass ----
+// The light in the site's menu pill, from GLASS there: two lights and the dark between them, each colour a
+// little apart so the edges of the light split like a prism. Here it lies across the whole card.
+// The light stays where it is as the card tilts, so the colours travel.
+const GLASS=`
+precision highp float;
+uniform vec2 size;      // the card, in CSS px
+uniform float ratio;    // canvas pixels per CSS px
+uniform vec4 pill;      // centre x, centre y, half width, half height; nothing if there's no pill
+uniform float spin;     // degrees the light has turned
+uniform vec4 paper;     // the paper's shade at the top and bottom, how strong its shimmer is, and nothing
+
+// Distance to a rounded box's edge (negative inside), with the direction its edge faces there.
+vec3 box(vec2 p,vec2 c,vec2 h,float r){
+ vec2 q=p-c,k=abs(q)-h+r,m=max(k,0.),way=vec2(q.x<0.?-1.:1.,q.y<0.?-1.:1.);
+ float l=length(m);
+ // A true nought on the straight edges: a negative one would turn the angle right round.
+ if(l>0.)return vec3(l-r,m.x>0.?way.x*m.x/l:0.,m.y>0.?way.y*m.y/l:0.);
+ return k.x>k.y?vec3(k.x-r,way.x,0.):vec3(k.y-r,0.,way.y);
+}
+float bump(float a,float centre,float width){
+ float d=(mod(a-centre+180.,360.)-180.)/width;
+ return exp(-d*d);
+}
+float room(float a){
+ return 94.8*bump(a,0.,8.4)+38.6*bump(a,134.8,9.9)
+ -28.3*bump(a,174.2,21.7)-45.8*bump(a,247.4,30.4)+3.*bump(a,212.7,10.4);
+}
+float reflection(float a,float split){
+ return room(a-spin-split)+.35*room(34.6-a-spin+split*.65);
+}
+// The bevel's colour, d in from the edge in pill heights. Long edges bow a little, so light gathers on
+// part of them and not the whole length.
+vec3 bevel(vec3 g,vec2 q,vec2 h,float d){
+ float a=degrees(atan(g.z,g.y));
+ a+=34.*(abs(g.z)*g.z*-q.x/h.x+abs(g.y)*g.y*q.y/h.y);
+ vec3 band=vec3(225.,225.,224.)+vec3(reflection(a,5.67),reflection(a,0.),reflection(a,-5.67));
+ return mix(vec3(246.),band,smoothstep(.012,.055,d));
+}
+// The same lights again, softened and spread, for the shimmer on the face.
+float sheen(float a){
+ return 86.*bump(a,0.,17.)+44.*bump(a,128.,20.)-20.*bump(a,178.,30.)-26.*bump(a,250.,38.)+30.*bump(a,62.,13.);
+}
+void over(inout vec4 c,vec3 rgb,float a){c=vec4(rgb*a,a)+c*(1.-a);}
+
+void main(){
+ vec2 p=vec2(gl_FragCoord.x/ratio,size.y-gl_FragCoord.y/ratio);
+ float px=1./ratio;
+
+ // The paper, as if printed on foil: the light lies across it in soft slanting bands, which bend a little
+ // and split into colours at their edges.
+ vec2 f=p/size.x;
+ float a=215.*(f.x*.86+f.y*.62)+16.*sin(f.y*5.2+f.x*2.4)+9.*sin(f.x*7.1-f.y*3.);
+ a-=spin+92.;
+ vec3 face=vec3(mix(paper.x,paper.y,p.y/size.y))+paper.z*vec3(sheen(a-13.),sheen(a),sheen(a+13.));
+ vec4 c=vec4(clamp(face,0.,255.)/255.,1.);
+
+ if(pill.z>0.){
+  float H=pill.w*2.;
+  vec3 g=box(p,pill.xy,pill.zw,pill.w);
+  float inside=smoothstep(px*.5,-px*.5,g.x);
+  // Its shadow on the paper, tight at the edge and softer below.
+  float s1=box(p,pill.xy+vec2(0.,H*.02),pill.zw,pill.w).x,s2=box(p,pill.xy+vec2(0.,H*.07),pill.zw,pill.w).x;
+  over(c,vec3(.1,.1,.08),(1.-inside)*(.16*exp(-max(s1,0.)/(H*.025))+.12*exp(-max(s2,0.)/(H*.09))));
+  float d=max(-g.x,0.)/H;
+  vec3 col=mix(bevel(g,p-pill.xy,pill.zw,d),vec3(252.,252.,251.),smoothstep(.085,.148,d));
+  col=mix(col,vec3(255.),smoothstep(1.5,.2,abs(g.x+.8))*(.25+.6*smoothstep(.3,-1.,g.z)));
+  over(c,min(col,255.)/255.,inside);
+ }
+ gl_FragColor=c;
+}`
+// Draws the glass on one side of the card. Without WebGL the pill is a plain white one.
+function glass(side,word,paper){
+ const canvas=side.querySelector('canvas'),gl=canvas.getContext('webgl',{premultipliedAlpha:true,antialias:false})
+ const plain=()=>{if(word)word.style.cssText='background:#fcfcfb;border-radius:99px;box-shadow:0 3px 10px #0002';return()=>{}}
+ if(!gl)return plain()
+ const program=gl.createProgram()
+ for(const [type,source] of [[gl.VERTEX_SHADER,'attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}'],[gl.FRAGMENT_SHADER,GLASS]]){
+  const s=gl.createShader(type)
+  gl.shaderSource(s,source);gl.compileShader(s);gl.attachShader(program,s)
+ }
+ gl.bindAttribLocation(program,0,'v')
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))return plain()
+ gl.useProgram(program)
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)
+ gl.enableVertexAttribArray(0)
+ gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
+ const u={}
+ for(const name of ['size','ratio','pill','spin','paper'])u[name]=gl.getUniformLocation(program,name)
+ let drawn=''
+ return spin=>{
+  const W=side.offsetWidth,H=side.offsetHeight,ratio=clamp(devicePixelRatio||1,2,3)
+  // Where the word is, from the card's own corner.
+  let x=0,y=0
+  for(let o=word;o&&o!==side;o=o.offsetParent){x+=o.offsetLeft;y+=o.offsetTop}
+  const pill=word?[x+word.offsetWidth/2,y+word.offsetHeight/2,word.offsetWidth/2,word.offsetHeight/2]:[0,0,0,0]
+  const now=[W,H,ratio,...pill,spin.toFixed(1)].join()
+  if(now===drawn)return
+  drawn=now
+  const w=Math.round(W*ratio),h=Math.round(H*ratio)
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
+  gl.uniform2f(u.size,W,H)
+  gl.uniform1f(u.ratio,ratio)
+  gl.uniform4f(u.pill,...pill)
+  gl.uniform1f(u.spin,spin)
+  gl.uniform4f(u.paper,...paper,SHIMMER,0)
+  gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+}
+const frontGlass=glass(front,null,[224,232]),backGlass=glass(back,null,[242,244])
+const shineOn=(behind,turn)=>(behind?backGlass:frontGlass)(LIGHT+turn)
+// ---- Turning ----
+// a is the angle, x the tip up or down, y the sideways lean; each has a speed and somewhere to settle.
+// a settles on a multiple of 180: even ones show the front, odd ones the back.
+const a={v:0,p:0,to:0},x={v:0,p:0,to:0},y={v:0,p:0,to:0}
+let flying=false   // while it's being thrown, throwCard() draws it instead
+let drag=null,last=0,frame=0,focusNext=null
+// Puts the card somewhere, face and thickness together. It turns about its middle, so the face is half the
+// thickness in front of that, and lying flat it's exactly where it would be with no transform.
+const edge=$('#edge'),SLICES=26
+edge.innerHTML='<i></i>'.repeat(4+SLICES)
+const walls=[...edge.children].slice(0,4),slices=[...edge.children].slice(4)
+// How far through the card each slice is, deepest first, so each covers the one behind it. They sit closer
+// together near the faces, where the edge curves most.
+const depths=slices.map((_,n)=>{const t=1-n/SLICES;return(t+(1-Math.cos(t*Math.PI))/2)/2})
+// The side is flat and darker, with a narrow bright bevel where it meets either face.
+const metal=depth=>{const t=clamp((Math.min(depth,1-depth)-.05)/.09,0,1),dark=t*t*(3-2*t);return`rgb(${[240,240,241].map((v,i)=>Math.round(v-dark*[92,90,84][i]))})`}
+slices.forEach((slice,n)=>slice.style.setProperty('--metal',metal(depths[n])))
+const across=`linear-gradient(90deg,${[0,.05,.08,.11,.14,.86,.89,.92,.95,1].map(d=>metal(d)+' '+d*100+'%')})`
+// round is 0 lying flat, when the face is full size, and 1 once the card is turned enough to see the edge curve.
+function place(lens,move,round){
+ const W=card.offsetWidth,H=card.offsetHeight,thick=W*THICK,curve=thick*ROUND*clamp(round,0,1)
+ const at=depth=>{
+  const inset=curve*(1-Math.sqrt(Math.max(0,1-(2*depth-1)**2)))
+  return `${lens} translateZ(${-thick/2}px) ${move} translateZ(${thick*(.5-depth)}px) scale(${1-2*inset/W},${1-2*inset/H})`
+ }
+ edge.style.visibility=lens?'visible':'hidden'
+ flip.style.transform=drop.style.transform=lens?at(0):''
+ if(!lens)return
+ slices.forEach((slice,n)=>slice.style.transform=at(depths[n]))
+ // Each wall stands on its side just in from an edge, where the corners start to curve.
+ walls.forEach((wall,n)=>{
+  const upright=n<2,long=upright?H:W,out=((upright?W:H)/2-22)*(n%2?1:-1)
+  wall.style.cssText=`width:${thick}px;height:${long}px;margin:${-long/2}px 0 0 ${-thick/2}px;border-radius:${thick/2}px/${curve}px;background:${across};transform:${at(.5)} rotateZ(${upright?0:90}deg) translateX(${out}px) rotateY(90deg)`
+ })
+}
+const onBack=()=>Math.abs(Math.round(a.to/180))%2===1
+
+function render(){
+ if(flying)return
+ const w=card.offsetWidth,h=card.offsetHeight,rad=Math.PI/180
+ const sin=Math.sin(a.p*rad),lift=Math.abs(sin),behind=Math.cos((a.p+y.p)*rad)<0
+ const rise=lift*w*LIFT,tip=x.p+lift*10,twist=-sin*4
+ // Seen from behind, the back is drawn turned the other 180 degrees, so at rest it has no transform
+ // at all: the type stays sharp and the form works like any other.
+ const turn=a.p+y.p-(behind?180:0),resting=lift<1e-6&&!x.p&&!y.p
+ place(resting?'':`perspective(${w*4}px)`,`translateZ(${rise}px) rotate(${twist}deg) rotateX(${tip}deg) rotateY(${turn}deg)`,lift*3)
+ front.style.visibility=behind?'hidden':'visible'
+ back.style.visibility=behind?'visible':'hidden'
+ drop.style.opacity=clamp(1-lift*3,0,1)
+ shineOn(behind,(x.p+y.p+(behind?a.p-180:a.p))*SWING)
+ // Off the page, the shadow is the card's outline cast from a light above, softer the higher it is.
+ lifted.style.visibility=lift>.001?'visible':'hidden'
+ if(lift>.001){
+  const A=(a.p+y.p)*rad,B=tip*rad,C=twist*rad
+  let height=0
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([cx,cy])=>{
+   const x0=cx*w/2,y0=cy*h/2,x1=x0*Math.cos(A),z1=-x0*Math.sin(A)
+   const y2=y0*Math.cos(B)-z1*Math.sin(B),z2=y0*Math.sin(B)+z1*Math.cos(B)
+   const z=Math.max(0,z2+rise)
+   height+=z/4
+   return `${w/2+x1*Math.cos(C)-y2*Math.sin(C)+.12*z}px ${h/2+x1*Math.sin(C)+y2*Math.cos(C)+.45*z+6}px`
+  })
+  cast.style.clipPath=`polygon(${corners.join(',')})`
+  lifted.style.opacity=Math.min(1,lift*3)*.26/(1+height/(w*.9))
+  lifted.style.filter=`blur(${6+height*.16}px)`
+ }
+ // The side swinging away darkens, and a glint crosses the card.
+ const half=((a.p%180)+180)%180/180
+ flip.style.setProperty('--dir',sin>0!==behind?'90deg':'270deg')
+ flip.style.setProperty('--turn',lift*.85)
+ flip.style.setProperty('--sweep',half*100+'%')
+ flip.style.setProperty('--glint',Math.sin(half*Math.PI)*.9)
+}
+function tick(now){
+ const dt=Math.min(.032,(now-last)/1000)
+ last=now
+ let moving=false
+ const spring=(s,stiff,damp,to=s.to)=>{
+  if(calm.matches){s.p=to;s.v=0;return}
+  s.v+=((to-s.p)*stiff-damp*s.v)*dt
+  s.p+=s.v*dt
+  if(Math.abs(to-s.p)+Math.abs(s.v)>.05)moving=true
+  else{s.p=to;s.v=0}
+ }
+ // In the hand it's hauled round after the pointer, with its own weight holding it back.
+ if(drag?.moved){const damp=1.9*Math.sqrt(GRIP);spring(a,GRIP,damp,drag.turn);spring(x,GRIP,damp,drag.tip)}
+ else{spring(a,STIFF,DAMP);spring(x,STIFF,DAMP)}
+ spring(y,STIFF,DAMP)
+ render()
+ // The cursor goes to its field once the card is most of the way round.
+ if(focusNext&&Math.abs(a.to-a.p)<20){focusNext.focus({preventScroll:true});focusNext=null}
+ frame=moving?requestAnimationFrame(tick):0
+}
+function wake(){if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}}
+// Settles on an angle. focus is what to put the cursor in on the way, if anything.
+function settle(to,focus){
+ a.to=to
+ const b=onBack()
+ front.inert=b
+ back.inert=!b
+ if(b){
+  x.to=y.to=0
+  // However it landed, it's straightened up to be written on.
+  card.style.transition=calm.matches?'':'transform .55s cubic-bezier(.3,0,.2,1)'
+  card.style.transform=''
+ }
+ focusNext=focus||null
+ wake()
+}
+// On a touch screen the cursor stays out of the form, so the keyboard doesn't spring up.
+const firstField=()=>matchMedia('(hover:hover)').matches?form.elements.name:null
+const turnOver=(way=1)=>settle(a.to+180*way,onBack()?front.querySelector('[data-turn]'):firstField())
+
+// "Message me" copies this address for people to paste into their own email. While it's set, the card stays
+// face up, as the form on its back isn't connected to anything. Set it to '' to bring the form back.
+const EMAIL='petereap2025@gmail.com'
+async function copyEmail(b){
+ let copied=false
+ try{await navigator.clipboard.writeText(EMAIL);copied=true}catch{
+  // Older browsers: copy through a hidden field instead.
+  const t=document.createElement('textarea')
+  t.value=EMAIL;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0'
+  document.body.append(t);t.select()
+  try{copied=document.execCommand('copy')}catch{}
+  t.remove()
+ }
+ // Keep the button's width, so the card doesn't shift as the words change.
+ b.style.minWidth=b.offsetWidth+'px'
+ b.textContent=copied?'Email copied':EMAIL
+ clearTimeout(b._reset)
+ b._reset=setTimeout(()=>{b.textContent='Message me';b.style.minWidth=''},copied?1800:6000)
+}
+for(const b of document.querySelectorAll('[data-copy]')){b.title=EMAIL;b.addEventListener('click',()=>copyEmail(b))}
+card.addEventListener('pointerdown',e=>{
+ if(EMAIL)return
+ if(drag||e.button||e.target.closest('button,input,textarea,label,a'))return
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,from:a.p,rest:a.to,moved:false,writing:fields.includes(document.activeElement)}
+ card.setPointerCapture(e.pointerId)
+})
+card.addEventListener('pointermove',e=>{
+ if(!drag){
+  // The front leans toward the pointer. The back keeps still to be written on.
+  if(e.pointerType!=='mouse'||onBack()||calm.matches)return
+  const r=card.getBoundingClientRect()
+  y.to=((e.clientX-r.left)/r.width-.5)*2*TILT
+  x.to=-((e.clientY-r.top)/r.height-.5)*2*TILT
+  return wake()
+ }
+ if(e.pointerId!==drag.id)return
+ const dx=e.clientX-drag.x
+ if(!drag.moved){
+  if(Math.abs(dx)<4)return
+  Object.assign(drag,{moved:true,x:e.clientX,from:a.p,turn:a.p,tip:x.p})
+  x.to=y.to=0
+  document.activeElement?.blur()
+  return
+ }
+ // Dragging REACH of the way across the card turns it half way round; up or down tips it.
+ drag.turn=drag.from+dx/(card.offsetWidth*size*REACH)*180
+ drag.tip=clamp(-(e.clientY-drag.y)/(card.offsetHeight*size)*40,-25,25)
+ wake()
+})
+function release(e){
+ if(e.pointerId!==drag?.id)return
+ const d=drag
+ drag=null
+ if(d.moved){
+  // Let go, it goes on from where the hand had got to, carried by its speed, to the nearer side: a light
+  // flick is enough. At most one turn on.
+  const to=Math.round((d.turn+clamp(a.v*.45,-180,180))/180)*180
+  settle(clamp(to,d.rest-180,d.rest+180))
+ }else if(e.type==='pointerup'&&!(onBack()&&d.writing)){
+  // Pressing the back's empty space turns it over too, unless that was only to leave a field.
+  // The edge you press is the one that swings away.
+  const r=card.getBoundingClientRect()
+  turnOver(e.clientX<r.left+r.width/2?-1:1)
+ }
+}
+card.addEventListener('pointerup',release)
+card.addEventListener('pointercancel',release)
+card.addEventListener('pointerleave',()=>{if(!drag){x.to=y.to=0;wake()}})
+for(const b of document.querySelectorAll('[data-turn]'))b.addEventListener('click',()=>turnOver(1))
+addEventListener('keydown',e=>{if(e.key==='Escape'&&mode===2&&!player.classList.contains('open')&&onBack())turnOver(-1)})
+
+// ---- The throw ----
+// A real simulation: a thin, stiff, heavy card with gravity, spin, and four corners that can each hit the table, bounce
+// and rub along it. Nothing steers it. Since a table is the same everywhere, the whole flight is worked out
+// first, then shifted and turned so that where it happened to stop is where the card belongs.
+// x is right, y down, z up off the table toward the viewer, all in card widths.
+const rand=(a,b)=>a+Math.random()*(b-a),either=()=>Math.random()<.5?-1:1
+function simulate(push,high,tumble){
+ const DT=1/1200,KEEP=10,STIFFNESS=4200
+ // How hard the card resists turning about its own axes, and how heavy it feels at a corner.
+ const I=[high*high/12,1/12,(1+high*high)/12],heft=1/7
+ const loss=-Math.log(clamp(BOUNCE,.01,.95)),damping=2*loss/Math.hypot(Math.PI,loss)*Math.sqrt(STIFFNESS*heft)
+ const way=rand(-30,210)*Math.PI/180,pace=rand(3.3,4.3)*push   // thrown from below or the sides, as if by you
+ const p=[0,0,rand(.7,1.3)],v=[-Math.cos(way)*pace,-Math.sin(way)*pace,rand(-1,1.2)]
+ // It leaves the hand at any angle, spinning flat, rocking, and now and then turning right over.
+ const lean=Math.random()*Math.PI*2,rock=tumble?rand(10,18):rand(0,2)
+ const w=[Math.cos(lean)*rock,Math.sin(lean)*rock,either()*rand(1,5)]
+ let q=[1,rand(-.13,.13),rand(-.13,.13),0]
+ const path=[]
+ let still=0,wasUp=true,over=false
+ for(let n=0;n<1200*4;n++){
+  const size=Math.hypot(...q);q=q.map(c=>c/size)
+  const [s,i,j,k]=q
+  // Where the card's own right, down and face point.
+  const R=[1-2*(j*j+k*k),2*(i*j+s*k),2*(i*k-s*j),2*(i*j-s*k),1-2*(i*i+k*k),2*(j*k+s*i),2*(i*k+s*j),2*(j*k-s*i),1-2*(i*i+j*j)]
+  if(R[8]>0!==wasUp){wasUp=!wasUp;over=true}
+  if(n%KEEP===0)path.push({p:[...p],R})
+  const f=[0,0,-GRAVITY],t=[0,0,0]
+  let touching=0
+  for(const [a,b] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){
+   const c=[0,1,2].map(m=>a*R[m]+b*high*R[3+m]),depth=-(p[2]+c[2])
+   if(depth<=0)continue
+   touching++
+   const u=[v[0]+w[1]*c[2]-w[2]*c[1],v[1]+w[2]*c[0]-w[0]*c[2],v[2]+w[0]*c[1]-w[1]*c[0]]
+   const up=Math.max(0,STIFFNESS*depth-damping*u[2]),along=Math.hypot(u[0],u[1])
+   // Rubbing slows a corner, but never enough in one step to send it backward.
+   const rub=along>1e-6?Math.min(SLIDE*up,along*heft/DT*.4)/along:0
+   const g=[-u[0]*rub,-u[1]*rub,up]
+   for(let m=0;m<3;m++)f[m]+=g[m]
+   t[0]+=c[1]*g[2]-c[2]*g[1];t[1]+=c[2]*g[0]-c[0]*g[2];t[2]+=c[0]*g[1]-c[1]*g[0]
+  }
+  for(let m=0;m<3;m++){v[m]+=f[m]*DT;p[m]+=v[m]*DT}
+  // Turning is worked out about the card's own axes, then put back. It's too heavy for the air to slow it much.
+  const own=m=>w[0]*R[m*3]+w[1]*R[m*3+1]+w[2]*R[m*3+2],o=[own(0),own(1),own(2)]
+  const force=m=>t[0]*R[m*3]+t[1]*R[m*3+1]+t[2]*R[m*3+2]
+  const d=[(force(0)-(I[2]-I[1])*o[1]*o[2])/I[0]-.2*o[0],(force(1)-(I[0]-I[2])*o[2]*o[0])/I[1]-.2*o[1],(force(2)-(I[1]-I[0])*o[0]*o[1])/I[2]-.05*o[2]]
+  for(let m=0;m<3;m++)o[m]+=d[m]*DT
+  for(let m=0;m<3;m++)w[m]=o[0]*R[m]+o[1]*R[3+m]+o[2]*R[6+m]
+  const h=DT/2
+  q=[s-h*(w[0]*i+w[1]*j+w[2]*k),i+h*(w[0]*s+w[1]*k-w[2]*j),j+h*(w[1]*s+w[2]*i-w[0]*k),k+h*(w[2]*s+w[0]*j-w[1]*i)]
+  still=touching===4&&Math.hypot(...v)<.02&&Math.hypot(...w)<.05?still+1:0
+  if(still>60)return{path,step:KEEP*DT,faceUp:R[8]>0,over}
+ }
+ return null
+}
+// Throws until one lands face up, having started out of sight and never come too near the viewer.
+function goodThrow(){
+ const W=card.offsetWidth,high=card.offsetHeight/W,home=card.getBoundingClientRect()
+ const real=W*size,mx=(home.left+home.width/2)/real,my=(home.top+home.height/2)/real,wide=innerWidth/real,tall=innerHeight/real
+ const tumble=Math.random()<TUMBLES
+ for(let n=0;n<200;n++){
+  const run=simulate(1+n%40*.02,high,tumble)
+  if(!run?.faceUp||run.over!==tumble)continue
+  const end=run.path.at(-1),rest=rand(-ASKEW,ASKEW)*Math.PI/180,off=[rand(-.015,.015),rand(-.015,.015)]
+  const turn=rest-Math.atan2(end.R[1],end.R[0]),C=Math.cos(turn),S=Math.sin(turn),floor=end.p[2]
+  const spin=(x,y)=>[x*C-y*S,x*S+y*C]
+  const path=run.path.map(({p,R})=>{
+   const [x,y]=spin(p[0]-end.p[0],p[1]-end.p[1])
+   return{p:[x+off[0],y+off[1],p[2]-floor],R:[0,3,6].flatMap(m=>[...spin(R[m],R[m+1]),R[m+2]])}
+  })
+  if(path.some(o=>o.p[2]>2.3))continue
+  const {p,R}=path[0],seen=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>{
+   const [x,y,z]=[0,1,2].map(m=>p[m]+a*R[m]+b*high*R[3+m]),near=4/(4-z)
+   return[mx+x*near,my+y*near]
+  })
+  if(seen.every(c=>c[0]<0)||seen.every(c=>c[0]>wide)||seen.every(c=>c[1]<0)||seen.every(c=>c[1]>tall))return{path,step:run.step,rest,off}
+ }
+ return null
+}
+// Draws the card part way along its flight.
+function pose({path,step,rest},time){
+ const W=card.offsetWidth,at=clamp(time/step,0,path.length-1),n=Math.min(path.length-2,at|0),part=at-n
+ const mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*part),p=mix(path[n].p,path[n+1].p),R=mix(path[n].R,path[n+1].R)
+ // Which side shows depends on where it is as well as how it's turned, as the viewer is in the middle.
+ const behind=-p[0]*R[6]-p[1]*R[7]+(4-p[2])*R[8]<0,m=behind?-1:1
+ place(`perspective(${W*4}px)`,`matrix3d(${[m*R[0],m*R[1],m*R[2],0,R[3],R[4],R[5],0,m*R[6],m*R[7],m*R[8],0,p[0]*W,p[1]*W,p[2]*W,1].map(v=>v.toFixed(5)).join()})`,Math.hypot(R[6],R[7])*3)
+ front.style.visibility=behind?'hidden':'visible'
+ back.style.visibility=behind?'visible':'hidden'
+ shineOn(behind,(R[6]+R[7])*60*SWING-Math.atan2(R[1],R[0])*180/Math.PI+rest*180/Math.PI)
+ // The same light as when it's turned over: up and to the left, so the shadow falls away as it rises and comes
+ // back to meet the card as it lands. Near the table it hands over to the resting shadow, which slides along.
+ const H=card.offsetHeight/W,height=Math.max(0,p[2]),up=height+.25*(Math.abs(R[2])+Math.abs(R[5])*H),down=clamp(1-up*14,0,1)
+ drop.style.opacity=down
+ lifted.style.visibility='visible'
+ lifted.style.opacity=(1-down)*.3/(1+height*1.3)
+ lifted.style.filter=`blur(${4+height*W*.05}px)`
+ cast.style.clipPath='none'
+ cast.style.borderRadius='22px'
+ cast.style.transform=`matrix(${[R[0]+.16*R[2],R[1]+.4*R[2],R[3]+.16*R[5],R[4]+.4*R[5],(p[0]+.16*height)*W,(p[1]+.4*height)*W+4].map(v=>v.toFixed(5)).join()})`
+ // Tilted away from the light it dims, and it glints as it swings past it.
+ const tilt=Math.hypot(R[6],R[7])
+ flip.style.setProperty('--dir',`${Math.atan2(m*(R[0]*R[6]+R[1]*R[7]),-(R[3]*R[6]+R[4]*R[7]))*180/Math.PI}deg`)
+ flip.style.setProperty('--turn',clamp(tilt,0,1)*.85)
+ flip.style.setProperty('--sweep',50+(R[6]+R[7])*60+'%')
+ flip.style.setProperty('--glint',clamp(tilt*1.6,0,.9))
+}
+// Each throw has a number, so one that's been overtaken, by leaving or coming back, stops where it is.
+let throws=0
+async function throwCard(){
+ const mine=++throws
+ drag=null
+ // Always thrown face up, and what it had picked up from being handled is forgotten.
+ for(const o of [a,x,y])o.p=o.v=o.to=0
+ focusNext=null
+ front.inert=false;back.inert=true
+ card.style.transition=card.style.transform=''
+ card.classList.remove('flying')
+ flying=false
+ render()
+ const flight=calm.matches?null:goodThrow()
+ if(flight){
+  flying=true
+  card.classList.add('flying')
+  pose(flight,0)
+ }
+ card.classList.remove('waiting')
+ if(!flight)return
+ await new Promise(landed=>{
+  let time=0,before=performance.now()
+  requestAnimationFrame(function fly(now){
+   if(mine!==throws)return
+   time+=Math.min(.05,Math.max(0,now-before)/1000)
+   before=now
+   pose(flight,time)
+   time<(flight.path.length-1)*flight.step?requestAnimationFrame(fly):landed()
+  })
+ })
+ // It lies where it stopped, a little crooked, until it's turned over.
+ card.style.transform=`translate(${flight.off.map(v=>v*card.offsetWidth+'px')}) rotate(${flight.rest}rad)`
+ card.classList.remove('flying')
+ for(const o of [drop,cast])o.style.transform=''
+ cast.style.borderRadius=''
+ flying=false
+ render()
+}
+
+// ---- Coming and going ----
+let size=1,waiting=0
+// Thrown once the photos are on their way out of its place, and its type and paper are ready.
+function enter(){
+ details.inert=false
+ card.classList.add('waiting')
+ clearTimeout(waiting)
+ const mine=++throws
+ waiting=setTimeout(async()=>{
+  await document.fonts.ready
+  makePaper()
+  if(mine===throws)throwCard()
+ },calm.matches?0:THROWN_AFTER)
+}
+function leave(){
+ details.inert=true
+ clearTimeout(waiting)
+ throws++
+ document.activeElement?.closest('#card')&&document.activeElement.blur()
+ // Still there while it fades, then put away for the next throw.
+ waiting=setTimeout(()=>card.classList.add('waiting'),240)
+}
+// Places the card in the space it's given: x and y are its middle. It lies flat if that leaves it big enough
+// to read, and otherwise stands upright.
+function layCard(x,y,W,H){
+ const flat=Math.min(1.25,W/620,H/354),wide=clamp(W,240,330),high=Math.min(wide*1.65,Math.max(H,330)),upright=Math.min(1,W/wide,H/high)
+ const tall=flat<.78&&(flat<.6||wide*high*upright**2>620*354*flat**2)
+ size=tall?upright:flat
+ const w=tall?wide:620,h=tall?high:620*2/3.5
+ card.classList.toggle('tall',tall)
+ card.classList.toggle('short',tall&&high<470)
+ details.style.cssText+=`;width:${w}px;height:${h}px;--wide:${w}px;left:${x-w/2}px;top:${y-h/2}px;transform:scale(${size})`
+ render()
+ return w*size
+}
+
+// ---- The paper ----
+// A square of cotton paper that repeats without a seam, drawn once. Its surface is a height map: shallow
+// hollows, a fine tooth, and fibres pressed into it. Light from the upper left then picks out the slopes, and
+// hollows sit a little darker. Made when the page is idle, or the card first needs it.
+let made=false
+function makePaper(){
+ if(made)return
+ made=true
+ const T=640   // pixels across; shown at half that, so it's sharp on a fine screen
+ let seed=7
+ const random=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+ const height=new Float32Array(T*T)
+ // Smooth noise with n bumps across, wrapping at the edges.
+ const bumps=(n,amount)=>{
+  const grid=Float32Array.from({length:n*n},random),soft=t=>t*t*(3-2*t)
+  for(let j=0;j<T;j++){
+   const v=j*n/T,j0=v|0,j1=(j0+1)%n,fy=soft(v-j0)
+   for(let i=0;i<T;i++){
+    const u=i*n/T,i0=u|0,i1=(i0+1)%n,fx=soft(u-i0)
+    const top=grid[j0*n+i0]*(1-fx)+grid[j0*n+i1]*fx,low=grid[j1*n+i0]*(1-fx)+grid[j1*n+i1]*fx
+    height[j*T+i]+=(top*(1-fy)+low*fy-.5)*amount
+   }
+  }
+ }
+ bumps(64,.9);bumps(150,1);bumps(290,1.1);bumps(640,.5)
+ // Fibres: short threads that wander as they go.
+ for(let f=0;f<700;f++){
+  let px=random()*T,py=random()*T,way=random()*Math.PI*2,bend=(random()-.5)*.06
+  const long=20+random()*70,tall=(random()-.4)*.55
+  for(let k=0;k<long;k++){
+   height[((py|0)+T)%T*T+((px|0)+T)%T]+=tall*Math.sin(k/long*Math.PI)
+   way+=bend+(random()-.5)*.12;px=(px+Math.cos(way)+T)%T;py=(py+Math.sin(way)+T)%T
+  }
+ }
+ const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+ canvas.width=canvas.height=T
+ const image=c.createImageData(T,T)
+ for(let j=0;j<T;j++)for(let i=0;i<T;i++){
+  const h=height[j*T+i],slope=2*h-height[j*T+(i+T-1)%T]-height[(j+T-1)%T*T+i]+h*.45,o=(j*T+i)*4
+  image.data[o]=image.data[o+1]=image.data[o+2]=slope>0?255:0
+  image.data[o+3]=Math.min(150,Math.abs(slope)*(slope>0?110:44))
+ }
+ c.putImageData(image,0,0)
+ canvas.toBlob(b=>flip.style.setProperty('--grain',`url(${URL.createObjectURL(b)})`))
+ flip.style.setProperty('--texture',TEXTURE)
+}
+
+// ---- The form and its Send button ----
+const button=$('#send'),status=$('[role=status]'),fields=['name','email','message'].map(n=>form.elements[n])
+const [plane,tickMark]=button.querySelectorAll('svg'),[send,done]=button.querySelectorAll('b'),line=tickMark.firstElementChild
+const PULLED='translate(-5px,4px)',SNAP='cubic-bezier(.3,1.35,.5,1)'
+let moves=[]
+const move=(el,frames,duration,easing='ease-out',options)=>{
+ const m=el.animate(frames,{duration:calm.matches?1:duration,easing,fill:'both',...options})
+ moves.push(m)
+ return m.finished.catch(()=>{})
+}
+const pause=ms=>new Promise(r=>setTimeout(r,ms))
+const lift=word=>move(word,{opacity:[1,0],transform:['none','translateY(-6px)'],filter:['blur(0)','blur(4px)']},170)
+const arrive=(word,delay=0)=>move(word,{opacity:[0,1],transform:['translateY(7px)','none'],filter:['blur(4px)','blur(0)']},240,'ease-out',{delay:calm.matches?0:delay})
+const still=()=>{for(const m of moves)m.cancel();moves=[]}
+async function pullBack(){
+ move(button,{transform:['none','scale(.965)','none']},240)
+ lift(send)
+ await move(plane,{transform:['none',PULLED]},280,'cubic-bezier(.3,0,.2,1)')
+ if(!calm.matches)move(plane,{transform:[PULLED,'translate(-3.5px,2px)']},520,'ease-in-out',{iterations:Infinity,direction:'alternate'})
+}
+async function flyOff(){
+ const from=getComputedStyle(plane).transform,wide=button.offsetWidth,narrow=wide-Math.max(0,send.offsetWidth-done.offsetWidth)-6
+ await move(plane,{transform:[from,'translate(60px,-46px)']},260,'cubic-bezier(.55,0,.9,.6)')
+ move(line,{strokeDashoffset:[1.1,0]},260)
+ arrive(done)
+ await move(button,{width:[wide+'px',narrow+'px']},420,SNAP)
+}
+async function drawBack(){
+ const from=getComputedStyle(plane).transform
+ arrive(send)
+ move(button,{transform:['none','translateX(-4px)','translateX(3px)','translateX(-2px)','none']},340)
+ await move(plane,{transform:[from,'none']},340,SNAP)
+ still()
+}
+function problem(){
+ const blank=fields.filter(f=>!f.value.trim()),email=form.elements.email
+ const misspelt=!blank.includes(email)&&(!email.checkValidity()||!/^\S+@\S+\.\S+$/.test(email.value.trim()))
+ for(const f of fields)f.setAttribute('aria-invalid',blank.includes(f)||misspelt&&f===email)
+ const names=blank.map(f=>f.name),end=names.pop()
+ if(end)return `Please add your ${names.length?names.join(', ')+' and ':''}${end}.`
+ return misspelt?'That email doesn’t look right.':''
+}
+let sending=false
+form.addEventListener('submit',async e=>{
+ e.preventDefault()
+ if(sending)return
+ sending=true
+ status.textContent=''
+ const wrong=problem()
+ await pullBack()
+ if(wrong){
+  status.textContent=wrong
+  await drawBack()
+  sending=false
+  if(onBack()&&!fields.includes(document.activeElement))fields.find(f=>f.getAttribute('aria-invalid')==='true')?.focus({preventScroll:true})
+  return
+ }
+ let sent=false
+ // Opened straight from your computer with nowhere to send to, the form only shows how it will look.
+ const preview=!SEND_TO&&location.protocol==='file:'
+ if(preview)await pause(600)
+ else try{
+  if(SEND_TO)sent=(await fetch(SEND_TO,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:AbortSignal.timeout(15000)})).ok
+ }catch{}
+ if(!sent&&!preview){
+  // What was written stays, to try again.
+  status.textContent='That didn’t send. Please try again.'
+  await drawBack()
+  sending=false
+  return
+ }
+ await flyOff()
+ status.textContent=preview?'Preview only, nothing was sent.':'Thank you, your message was sent.'
+ await pause(1500)
+ if(TURN_BACK&&mode===2&&onBack()&&!drag)turnOver(1)
+ // Tidied up once it's out of sight.
+ await pause(700)
+ still()
+ form.reset()
+ status.textContent=''
+ sending=false
+})
+form.addEventListener('input',e=>{
+ e.target.removeAttribute('aria-invalid')
+ if(!sending)status.textContent=''
+})
+;(window.requestIdleCallback??(f=>setTimeout(f,1500)))(makePaper,{timeout:4000})
+return{enter,leave,layCard}
+})()
+
+window.addEventListener('resize',resize)
+resize()
+// Word widths change once Geist Serif arrives.
+document.fonts.ready.then(resize)
+// Opened at a section's own address, start there.
+if(SECTIONS.indexOf(location.hash.slice(1))>0){
+ changeMode(SECTIONS.indexOf(location.hash.slice(1)))
+ progress=aim;gather=+(mode===2)
+ restThumb()
+ render()
+}
+requestAnimationFrame(animate)
+</script>
+</body>
+</html>
