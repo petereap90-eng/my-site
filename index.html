@@ -190,7 +190,7 @@ h2.off{transform:translateX(-.2em)}
 #card.tall.short :is(input,textarea){font-size:17px;padding:0 0 .25em}
 /* Light and dark. These are the light colours; paintPage() moves them all toward the dark ones as the
    light/dark switch travels, and html.dark only covers the moment before the script has run. */
-:root{--page:#f8f8f7;--page0:#f8f8f700;--ink:#242424;--paper:#efeee9;--blank:#e2e2df;--edge:#0000000d;--faint:#777773;--bar:#0003;--cast:.082;--cast2:.031}
+:root{--page:#eef0f3;--page0:#eef0f300;--ink:#242424;--paper:#efeee9;--blank:#e2e2df;--edge:#0000000d;--faint:#777773;--bar:#0003;--cast:.082;--cast2:.031}
 html.dark{--page:#0e0d0c;--page0:#0e0d0c00;--ink:#edeae4;--paper:#23211f;--blank:#2b2926;--edge:#ffffff1a;--faint:#98948d;--bar:#fff4;--cast:.5;--cast2:.3;color-scheme:dark}
 /* The light/dark switch: a glass pill whose moon closes into an eclipse and opens as a sun. A WebGL canvas
    draws it; without WebGL it's a plain pill. --k is where the pill is, 0 light to 1 dark. */
@@ -1429,7 +1429,7 @@ function updateThumb(dt){
 // The wave of light or dark has a momentum of its own: it sets off with the eclipse, flows on after the
 // pill has landed and eases to rest, about WAVE seconds in all.
 const ECLIPSE=.95,WAVE=1.5
-const DAY={page:[248,248,247],ink:[36,36,36],paper:[239,238,233],blank:[226,226,223],faint:[119,119,115]}
+const DAY={page:[238,240,243],ink:[36,36,36],paper:[239,238,233],blank:[226,226,223],faint:[119,119,115]}
 const NIGHT={page:[14,13,12],ink:[237,234,228],paper:[35,33,31],blank:[43,41,38],faint:[152,148,141]}
 const root=document.documentElement,themeButton=document.querySelector('#theme')
 const theme={k:0,u:0,rate:0,target:0,day:1,flow:0,lead:1,held:false,dragged:false,dirty:true,x:0,y:0,reach:1,edge:0,soft:1,centre:0}
