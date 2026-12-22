@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preload" as="image" href="images/DSCF0264-v2-card.webp" fetchpriority="high">
 <link rel="preload" href="fonts/GeistSerif-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{}catch{}</script>
+<script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch{}</script>
 <style>
 *{box-sizing:border-box}
 /* A triangular pointer with a notch in its base, like Figma's multiplayer cursors, used everywhere. */
@@ -229,45 +229,16 @@ nav button{letter-spacing:-.015em}
  #stage.grid .card:active .drop{filter:opacity(.62)}
 }
 @media(max-height:400px){#caption small{display:none}#player{padding:6px 62px 56px}#player #frame.photo{width:min(var(--most),100%,(100dvh - 62px)*var(--ratio))}#viewerBar{bottom:5px}}
-
-/* ---------- Airfold sky behind the site ---------- */
-html{background:#1c1f5e;--sky:#3a3a8e}
-body{background:transparent!important}
-#theme{visibility:hidden!important;pointer-events:none!important}
-#airfold{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
-main{z-index:1}
-main::after{background:linear-gradient(var(--sky),transparent)!important}
-.card>.mist{background:var(--sky)!important}
-h1,h2{color:#fff!important;text-shadow:0 8px 60px rgba(20,15,80,.28)}
-h1 b,h2 b{background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
-/* Contact card: "Live sky" — both sides take the sky's current colours. */
-html{--af-skyTop:#4349b2;--af-skyBot:#9a8ed8;--af-glow:#ffd6b0;--af-cloud:#f6e8f4}
-#card .leaf{--ink:#fff;--soft:rgba(255,255,255,.72);--page:#23204f;color-scheme:dark}
-#card #front,#card #back{background:
-  radial-gradient(80% 70% at 92% 105%,color-mix(in srgb,var(--af-glow) 70%,transparent),transparent 70%),
-  radial-gradient(60% 50% at 20% 85%,color-mix(in srgb,var(--af-cloud) 35%,transparent),transparent 70%),
-  linear-gradient(180deg,var(--af-skyTop),var(--af-skyBot))!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
-#card #back{background:
-  radial-gradient(80% 70% at 8% 105%,color-mix(in srgb,var(--af-glow) 55%,transparent),transparent 70%),
-  linear-gradient(180deg,var(--af-skyTop),var(--af-skyBot))!important}
-#card .leaf canvas{mix-blend-mode:soft-light;opacity:.45}
-#card .leaf::before{opacity:calc(var(--texture,.5)*.45);mix-blend-mode:overlay}
-#card .who{text-shadow:0 2px 20px rgba(30,20,90,.25)}
-#card #edge i{background:linear-gradient(115deg,#ffffff38,#fff0 24%,#f4e8ff2e 44%,#00000012 62%,#fff3e426 80%,#0000001f) var(--af-skyTop)!important}
-#card form input::placeholder,#card form textarea::placeholder{color:rgba(255,255,255,.5)}
 </style>
 </head>
 <body>
-<canvas id="airfold" aria-hidden="true"></canvas>
-
 <main>
 <nav>
 <button class="active">Home</button>
 <button>Photography</button>
 <button>Contact</button>
 </nav>
-<button id="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode" tabindex="-1" aria-hidden="true"></button>
+<button id="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode"></button>
 <h2 class="off"><span>Photography</span></h2>
 <h2 class="off"><span>Contact</span></h2>
 <div id="stage"><h1><span>Hello.</span></h1><div id="room"></div></div>
@@ -1717,7 +1688,7 @@ function makeEclipse(){
  canvas.addEventListener('webglcontextlost',()=>{eclipse=null;themeButton.classList.remove('gl');canvas.remove()})
  return {layout,draw}
 }
-let eclipse=null
+let eclipse=makeEclipse()
 // The last choice is remembered; a first visit starts light.
 if(root.classList.contains('dark')){theme.k=theme.u=theme.target=1;theme.day=theme.lead=0;themeButton.setAttribute('aria-checked',true)}
 root.classList.remove('dark')
@@ -1768,7 +1739,6 @@ uniform vec4 pill;      // centre x, centre y, half width, half height
 uniform float spin;     // degrees the light has turned
 uniform float speed;    // pill heights per second, signed
 uniform float night;    // 0 light, 1 dark
-uniform float sky;      // 1 when the groove sits over the Airfold sky
 uniform sampler2D words;
 
 // Distance to a capsule's edge (negative inside), with the direction its edge faces there.
@@ -1815,7 +1785,7 @@ void main(){
  float pane=inTrack*(.06+.04*y)+.3*smoothstep(1.2,0.,abs(t.x+.5))*(.45+.55*abs(t.z));
  pane=mix(pane,.93,word(p)*.62);
  float gloom=min(1.,shadow*2.6);
- under=mix(under,vec4(vec3(pane)*(1.-gloom),1.-(1.-pane)*(1.-gloom)),max(night,sky));
+ under=mix(under,vec4(vec3(pane)*(1.-gloom),1.-(1.-pane)*(1.-gloom)),night);
 
  vec3 g=capsule(p,pill.xy,pill.zw);
  float inside=smoothstep(px*.5,-px*.5,g.x);
@@ -1866,7 +1836,7 @@ function makeGlass(){
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)
  const u={}
- for(const k of ['size','ratio','track','pill','spin','speed','night','sky'])u[k]=gl.getUniformLocation(program,k)
+ for(const k of ['size','ratio','track','pill','spin','speed','night'])u[k]=gl.getUniformLocation(program,k)
  nav.append(canvas)
  nav.classList.add('gl')
  let W,H,h,margin,dpr,spin=0
@@ -1895,7 +1865,7 @@ function makeGlass(){
  const {left,right}=knob
  gl.uniform4f(u.pill,margin+(left.x+right.x)/2,margin+H/2,(right.x-left.x)/2,h/2)
  gl.uniform1f(u.spin,spin)
- gl.uniform1f(u.night,darknessAt(navX,navY));gl.uniform1f(u.sky,1)
+ gl.uniform1f(u.night,darknessAt(navX,navY))
  gl.uniform1f(u.speed,clamp((left.v+right.v)/2/h,-12,12))
  gl.drawArrays(gl.TRIANGLES,0,3)
  }
@@ -2636,7 +2606,10 @@ function layCard(x,y,W,H){
 // hollows, a fine tooth, and fibres pressed into it. Light from the upper left then picks out the slopes, and
 // hollows sit a little darker. Made when the page is idle, or the card first needs it.
 let made=false
-function paperPixels(T){
+function makePaper(){
+ if(made)return
+ made=true
+ const T=640   // pixels across; shown at half that, so it's sharp on a fine screen
  let seed=7
  const random=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
  const height=new Float32Array(T*T)
@@ -2662,38 +2635,17 @@ function paperPixels(T){
    way+=bend+(random()-.5)*.12;px=(px+Math.cos(way)+T)%T;py=(py+Math.sin(way)+T)%T
   }
  }
- const data=new Uint8ClampedArray(T*T*4)
+ const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+ canvas.width=canvas.height=T
+ const image=c.createImageData(T,T)
  for(let j=0;j<T;j++)for(let i=0;i<T;i++){
   const h=height[j*T+i],slope=2*h-height[j*T+(i+T-1)%T]-height[(j+T-1)%T*T+i]+h*.45,o=(j*T+i)*4
-  data[o]=data[o+1]=data[o+2]=slope>0?255:0
-  data[o+3]=Math.min(150,Math.abs(slope)*(slope>0?110:44))
+  image.data[o]=image.data[o+1]=image.data[o+2]=slope>0?255:0
+  image.data[o+3]=Math.min(150,Math.abs(slope)*(slope>0?110:44))
  }
- return data
-}
-function makePaper(){
- if(made)return
- made=true
- const T=640   // pixels across; shown at half that, so it is sharp on a fine screen
- const finish=data=>{
-  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
-  canvas.width=canvas.height=T
-  c.putImageData(new ImageData(data,T,T),0,0)
+ c.putImageData(image,0,0)
  canvas.toBlob(b=>flip.style.setProperty('--grain',`url(${URL.createObjectURL(b)})`))
  flip.style.setProperty('--texture',TEXTURE)
- }
- try{
-  // The worker also turns the pixels into an image where it can, so the page thread only gets a finished file.
-  const job=paperPixels+';onmessage=async e=>{const T=e.data,d=paperPixels(T);try{const oc=new OffscreenCanvas(T,T);oc.getContext("2d").putImageData(new ImageData(d,T,T),0,0);postMessage({blob:await oc.convertToBlob()})}catch{postMessage({data:d},[d.buffer])}}'
-  const url=URL.createObjectURL(new Blob([job],{type:'text/javascript'}))
-  const w=new Worker(url)
-  w.onmessage=e=>{
-   if(e.data.blob){flip.style.setProperty('--grain',`url(${URL.createObjectURL(e.data.blob)})`);flip.style.setProperty('--texture',TEXTURE)}
-   else finish(e.data.data)
-   w.terminate();URL.revokeObjectURL(url)
-  }
-  w.onerror=e=>{e.preventDefault();w.terminate();finish(paperPixels(T))}
-  w.postMessage(T)
- }catch{finish(paperPixels(T))}
 }
 
 // ---- The form and its Send button ----
@@ -2798,555 +2750,6 @@ if(SECTIONS.indexOf(location.hash.slice(1))>0){
  render()
 }
 requestAnimationFrame(animate)
-</script>
-<script>
-
-(() => {
-  'use strict';
-
-  // ---------------------------------------------------------------
-  //  Sun times: approximated for the visitor's latitude-ish (NYC),
-  //  using day-of-year so "live" mode tracks real seasonal daylight.
-  // ---------------------------------------------------------------
-  const LAT = 40.7;
-  function sunTimes(date) {
-    const start = new Date(date.getFullYear(), 0, 0);
-    const doy = Math.floor((date - start) / 864e5);
-    const decl = -23.44 * Math.cos((2 * Math.PI / 365) * (doy + 10)) * Math.PI / 180;
-    const lat = LAT * Math.PI / 180;
-    const cosH = (Math.sin(-0.833 * Math.PI / 180) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl));
-    const H = Math.acos(Math.max(-1, Math.min(1, cosH))) * 180 / Math.PI / 15; // hours
-    // Solar noon in local clock time, shifted by daylight saving if active.
-    const jan = new Date(date.getFullYear(), 0, 1).getTimezoneOffset();
-    const dst = (jan - date.getTimezoneOffset()) / 60;
-    const noon = 11.95 + dst;
-    return { rise: noon - H, set: noon + H, noon };
-  }
-
-  // ---------------------------------------------------------------
-  //  Palettes sampled from the reference frames.
-  // ---------------------------------------------------------------
-  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-  const P = {
-    night:    { skyTop:'#151850', skyBot:'#2f2e86', cloudLo:'#2e2d7a', cloudHi:'#8f88d6', ribLo:'#1f2378', ribHi:'#6f6ad8', glow:'#8f88f2', rim:'#c4c0ff', hill:'#0b0c38', sun:0.25 },
-    blue:     { skyTop:'#24226e', skyBot:'#5e43a2', cloudLo:'#4d3c98', cloudHi:'#d49ad6', ribLo:'#2d2690', ribHi:'#9b5fd4', glow:'#e39ae0', rim:'#f2ccff', hill:'#140f46', sun:0.5 },
-    sunrise:  { skyTop:'#3a4682', skyBot:'#c08a8c', cloudLo:'#5e5478', cloudHi:'#ffc8a0', ribLo:'#2a4a86', ribHi:'#b7a6b8', glow:'#ffae74', rim:'#ffe4c8', hill:'#16163a', sun:1.0 },
-    morning:  { skyTop:'#3557b4', skyBot:'#8aa4dc', cloudLo:'#6a7cb6', cloudHi:'#f2eef6', ribLo:'#3866bc', ribHi:'#d4dbf2', glow:'#ffe6c8', rim:'#ffffff', hill:'#1a2050', sun:0.75 },
-    midday:   { skyTop:'#4349b2', skyBot:'#9a8ed8', cloudLo:'#8278c6', cloudHi:'#f6e8f4', ribLo:'#3843ac', ribHi:'#e8a8d2', glow:'#ffd6b0', rim:'#ffffff', hill:'#221d66', sun:0.6 },
-    afternoon:{ skyTop:'#3a5ab6', skyBot:'#8fa6dc', cloudLo:'#7080ba', cloudHi:'#f4eef2', ribLo:'#3a68ba', ribHi:'#dcdcee', glow:'#ffdcb8', rim:'#ffffff', hill:'#1b2152', sun:0.8 },
-    golden:   { skyTop:'#454c88', skyBot:'#dc9e88', cloudLo:'#7a6280', cloudHi:'#ffcc9a', ribLo:'#30528c', ribHi:'#c6aeb0', glow:'#ffa868', rim:'#ffe2c2', hill:'#191834', sun:1.1 },
-    dusk:     { skyTop:'#2a2a84', skyBot:'#8455b6', cloudLo:'#5c44a2', cloudHi:'#eea6d2', ribLo:'#3430a6', ribHi:'#ac6ce0', glow:'#f09ee0', rim:'#f6d2ff', hill:'#18124c', sun:0.55 },
-  };
-  for (const k in P) for (const c in P[k]) if (typeof P[k][c] === 'string') P[k][c] = hex(P[k][c]);
-  const LABEL = { night:'Night', blue:'Blue hour', sunrise:'Sunrise', morning:'Morning', midday:'Midday', afternoon:'Afternoon', golden:'Golden hour', dusk:'Dusk' };
-
-  function keyframes(date) {
-    const { rise, set, noon } = sunTimes(date);
-    return [
-      [rise - 1.6, 'night'], [rise - 0.55, 'blue'], [rise + 0.15, 'sunrise'], [rise + 0.9, 'golden'],
-      [rise + 2.2, 'morning'], [noon, 'midday'], [set - 2.4, 'afternoon'], [set - 0.6, 'golden'],
-      [set + 0.35, 'dusk'], [set + 1.4, 'night'],
-    ];
-  }
-
-  const ease = t => t * t * (3 - 2 * t);
-  function lerpPal(a, b, t) {
-    const o = {};
-    for (const k in a) o[k] = Array.isArray(a[k]) ? a[k].map((v, i) => v + (b[k][i] - v) * t) : a[k] + (b[k] - a[k]) * t;
-    return o;
-  }
-  function paletteAt(hour, date) {
-    const kf = keyframes(date);
-    const n = kf.length;
-    for (let i = 0; i < n; i++) {
-      let [h0, a] = kf[i], [h1, b] = kf[(i + 1) % n];
-      if (i === n - 1) h1 += 24;
-      let h = hour;
-      if (h < h0) h += 24;
-      if (h >= h0 && h < h1) {
-        const t = (h - h0) / (h1 - h0);
-        return { pal: lerpPal(P[a], P[b], ease(t)), label: LABEL[t < 0.5 ? a : b] };
-      }
-    }
-    return { pal: P.night, label: 'Night' };
-  }
-
-  // ---------------------------------------------------------------
-  //  WebGL setup
-  // ---------------------------------------------------------------
-  const canvas = document.getElementById('airfold');
-  // On Retina screens hardware multisampling was 40% of the background's GPU time, yet only the ribbon's
-  // top edge needs smoothing there: the ribbon shader feathers that edge itself (EDGE_AA below), which
-  // looks the same for a fraction of the cost. Standard screens keep multisampling, where it's cheap.
-  const msaa = (window.devicePixelRatio || 1) < 2;
-  const gl = canvas.getContext('webgl', { antialias: msaa, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
-  if (!gl) { return; }
-
-  // Shaders compile in the background where the browser allows it: nothing is asked of the GPU until
-  // they're done, so the page never freezes at load while the site's intro animation is running.
-  const parallel = gl.getExtension('KHR_parallel_shader_compile');
-  const edgeAA = !msaa && !!gl.getExtension('OES_standard_derivatives');
-  function compile(type, src) {
-    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    return s;
-  }
-  function program(vs, fs) {
-    const p = gl.createProgram(), v = compile(gl.VERTEX_SHADER, vs), f = compile(gl.FRAGMENT_SHADER, fs);
-    gl.attachShader(p, v); gl.attachShader(p, f);
-    // Fixed attribute slots, so they never have to be looked up.
-    gl.bindAttribLocation(p, 0, 'aPos'); gl.bindAttribLocation(p, 1, 'aNor'); gl.bindAttribLocation(p, 2, 'aTop');
-    gl.linkProgram(p);
-    return { p, v, f, u: {} };
-  }
-  // Once compiled: check for errors and collect the uniforms.
-  function finish(prog) {
-    const { p } = prog;
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS))
-      throw new Error(gl.getShaderInfoLog(prog.v) || gl.getShaderInfoLog(prog.f) || gl.getProgramInfoLog(p));
-    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; prog.u[name] = gl.getUniformLocation(p, name); }
-  }
-
-  const QUAD_VS = `attribute vec2 aPos; varying vec2 vUv; void main(){ vUv = aPos*.5+.5; gl_Position = vec4(aPos,0.,1.); }`;
-
-  // Sky + volumetric-looking clouds (rendered at half resolution).
-  const SKY_FS = `
-  precision highp float;
-  varying vec2 vUv;
-  uniform vec2 uRes; uniform float uTime;
-  uniform vec3 uSkyTop, uSkyBot, uCloudLo, uCloudHi, uGlow;
-  uniform vec2 uSunUv; uniform float uSunStr;
-  float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
-  float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),u.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x), u.y); }
-  const mat2 R = mat2(1.6,1.2,-1.2,1.6);
-  float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*noise(p); p=R*p; a*=.5; } return v; }
-  // Cheaper versions where fine detail can't be seen: the warp and the lighting offset.
-  float fbm3(vec2 p){ float v=0., a=.5; for(int i=0;i<3;i++){ v+=a*noise(p); p=R*p; a*=.5; } return v + .0625; }
-  float fbm4(vec2 p){ float v=0., a=.5; for(int i=0;i<4;i++){ v+=a*noise(p); p=R*p; a*=.5; } return v + .03125; }
-  void main(){
-    float asp = uRes.x/uRes.y;
-    vec2 uv = vUv;
-    vec2 p = (uv-.5)*vec2(asp,1.);
-    float t = uTime;
-    vec3 sky = mix(uSkyBot, uSkyTop, smoothstep(-.15, 1.05, uv.y));
-    float d = length((uv-uSunUv)*vec2(asp,1.));
-    sky += uGlow * uSunStr * exp(-d*2.4) * .45;
-
-    // Perspective-ish cloud layer: stretched wider toward the bottom.
-    vec2 q = p * vec2(1.05, 1.5) / (0.7 + uv.y*.55);
-    q += vec2(t*.010, 0.);
-    vec2 w = vec2(fbm3(q + vec2(0., t*.006)), fbm3(q + vec2(5.2, 1.3) - vec2(t*.004,0.)));
-    vec2 cq = q*1.15 + w*1.6 + vec2(t*.016, 0.);
-    float n = fbm(cq);
-    float band = mix(.8, 1., smoothstep(1.05, .3, uv.y));
-    // Puffier clouds: a firmer edge, lit tops toward the sun, shadowed bellies, and a bright silver lining.
-    float dens = smoothstep(.40, .63, n) * band;
-    vec2 sdir = normalize((uSunUv - uv)*vec2(asp,1.) + 1e-4);
-    float n2 = fbm4(cq + sdir*.16);
-    float shade = clamp((n2 - n)*5.5 + .5, 0., 1.);
-    float lift = clamp(shade*.8 + dens*.35 - .12, 0., 1.);
-    vec3 cloud = mix(uCloudLo*.82, uCloudHi*1.1, lift*lift*(3.-2.*lift));
-    float lining = smoothstep(.0, .35, dens) * (1. - smoothstep(.35, .9, dens)) * shade;
-    cloud += (uCloudHi*.35 + uGlow*.25*uSunStr) * lining;
-    cloud += uGlow * uSunStr * exp(-d*1.8) * .35 * dens;
-    vec3 col = mix(sky, cloud, dens);
-    gl_FragColor = vec4(col, 1.);
-  }`;
-
-  // Blit the sky to the screen with a soft vignette.
-  const BLIT_FS = `
-  precision highp float;
-  varying vec2 vUv; uniform sampler2D uSky;
-  void main(){
-    vec3 c = texture2D(uSky, vUv).rgb;
-    vec2 v = vUv-.5; c *= 1. - dot(v,v)*.35;
-    gl_FragColor = vec4(c,1.);
-  }`;
-
-  // Frosted translucent ribbon.
-  const RIB_VS = `
-  attribute vec3 aPos; attribute vec3 aNor; attribute float aTop;
-  uniform mat4 uVP;
-  varying vec3 vP; varying vec3 vN; varying float vTop;
-  void main(){ vP = aPos; vN = aNor; vTop = aTop; gl_Position = uVP * vec4(aPos,1.); }`;
-
-  const RIB_FS = (edgeAA ? '#extension GL_OES_standard_derivatives : enable\n#define EDGE_AA\n' : '') + `
-  precision highp float;
-  varying vec3 vP; varying vec3 vN; varying float vTop;
-  uniform vec3 uCam, uSun;
-  uniform vec3 uRibLo, uRibHi, uGlow, uRim, uHill;
-  uniform float uDark, uSunStr;
-  uniform vec2 uRes; uniform sampler2D uSky;
-  void main(){
-    vec3 N = normalize(vN);
-    vec3 V = normalize(uCam - vP);
-    // Which side of the ribbon we see: the inside of a loop sits a touch deeper.
-    float outside = step(0., dot(N,V));
-    if (outside < .5) N = -N;
-    float ndv = clamp(dot(N,V), 0., 1.);
-    float fres = 1. - ndv;
-    float lit = max(dot(N, uSun), 0.);
-    float trans = max(dot(-N, uSun), 0.);
-    float rim = exp(-vTop*45.);
-    // Feathers the top edge over one pixel, in place of multisampling.
-    float edge = 1.;
-    #ifdef EDGE_AA
-    edge = clamp(vTop / max(fwidth(vTop), 1e-6), 0., 1.);
-    #endif
-
-    if (uDark > .5) {
-      float hf = clamp((vP.y + 3.)/7., 0., 1.);
-      vec3 col = uHill * (.8 + .6*hf) + uGlow*pow(fres,3.)*.14 + uRim*rim*.3 + uGlow*lit*.06;
-      gl_FragColor = vec4(col, .97 * edge);
-      return;
-    }
-
-    float hf = clamp((vP.y + 1.2)/3.6, 0., 1.);
-    float side = .5 + .5*dot(N, normalize(vec3(uSun.x, 0., uSun.z) + vec3(0.,0.,.001)));
-    vec3 base = mix(uRibLo, uRibHi, smoothstep(0., 1., hf*.8 + side*.45 - .2));
-    vec3 col = base * (.8 + .3*lit) * mix(.72, 1.06, hf) * mix(.9, 1., outside);
-    // Light gathers where the ribbon turns edge-on: the glowing folds.
-    float fold = pow(fres, 2.5);
-    col += mix(uGlow, uRim, .3) * (trans*.3*uSunStr + fold*1.15) * (.25 + .75*hf);
-    col += uRim * rim * .45;
-
-    // Frosted glass: blurred sky behind, tinted by the ribbon.
-    vec2 suv = gl_FragCoord.xy / uRes;
-    // Four taps between texels of the low-res sky already give a soft blur.
-    vec3 blur = texture2D(uSky, suv + vec2(.013, .013)).rgb + texture2D(uSky, suv + vec2(-.013, .013)).rgb
-              + texture2D(uSky, suv + vec2(.013, -.013)).rgb + texture2D(uSky, suv + vec2(-.013, -.013)).rgb;
-    blur = blur*.125 + texture2D(uSky, suv).rgb*.5;
-    vec3 frost = mix(blur, blur*base*1.9, .45);
-    col = mix(frost, col, .52 + .3*fres);
-    // Cool on the shaded left, warmer toward the lit folds on the right, as in the original.
-    col *= mix(vec3(.9, .94, 1.08), vec3(1.07, 1., .95), smoothstep(.1, .9, suv.x));
-
-    float a = clamp(.6 + .3*pow(fres, 1.5) + rim*.25 - (1.-hf)*.08, 0., .97);
-    gl_FragColor = vec4(col, a * edge);
-  }`;
-
-  const skyProg = program(QUAD_VS, SKY_FS);
-  const blitProg = program(QUAD_VS, BLIT_FS);
-  const ribProg = program(RIB_VS, RIB_FS);
-  const programs = [skyProg, blitProg, ribProg];
-  let ready = false;
-  function checkReady() {
-    if (parallel && !programs.every(x => gl.getProgramParameter(x.p, parallel.COMPLETION_STATUS_KHR))) return false;
-    programs.forEach(finish);
-    return ready = true;
-  }
-
-  const quad = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
-
-  // ---------------------------------------------------------------
-  //  Ribbon geometry: a vertical wall following a curve on the ground,
-  //  with a varying top height. Built back-to-front for blending.
-  // ---------------------------------------------------------------
-  // Centripetal Catmull-Rom: unlike the plain kind it never overshoots or kinks when the guide
-  // points are unevenly spaced, which is what put wobbles in the ribbon's top edge.
-  function sampleCurve(pts, perSeg) {
-    const ext = (a, b) => a.map((v, i) => 2*v - b[i]);
-    const P = [ext(pts[0], pts[1]), ...pts, ext(pts[pts.length-1], pts[pts.length-2])];
-    const knot = (a, b) => Math.max(1e-4, Math.sqrt(Math.hypot(b[0]-a[0], b[1]-a[1])));
-    const lerp = (a, b, ta, tb, t) => a.map((v, i) => ((tb - t) * v + (t - ta) * b[i]) / (tb - ta));
-    const out = [];
-    for (let i = 1; i < P.length - 2; i++) {
-      const [p0, p1, p2, p3] = [P[i-1], P[i], P[i+1], P[i+2]];
-      const t0 = 0, t1 = t0 + knot(p0, p1), t2 = t1 + knot(p1, p2), t3 = t2 + knot(p2, p3);
-      for (let j = 0; j < perSeg; j++) {
-        const t = t1 + (t2 - t1) * j / perSeg;
-        const a1 = lerp(p0, p1, t0, t1, t), a2 = lerp(p1, p2, t1, t2, t), a3 = lerp(p2, p3, t2, t3, t);
-        const b1 = lerp(a1, a2, t0, t2, t), b2 = lerp(a2, a3, t1, t3, t);
-        out.push(lerp(b1, b2, t1, t2, t));
-      }
-    }
-    out.push(pts[pts.length-1].slice());
-    return out;
-  }
-  // Even spacing along the ground, then a soft blur: heavy on the top edge's height so it flows in
-  // long, even swells, light on the path so the turns keep their shape.
-  function smoothCurve(raw, step) {
-    const len = [0];
-    for (let i = 1; i < raw.length; i++) len.push(len[i-1] + Math.hypot(raw[i][0]-raw[i-1][0], raw[i][1]-raw[i-1][1]));
-    const total = len[len.length-1], n = Math.ceil(total / step) + 1, s = [];
-    for (let k = 0, j = 0; k < n; k++) {
-      const d = total * k / (n - 1);
-      while (j < raw.length - 2 && len[j+1] < d) j++;
-      const f = (d - len[j]) / (len[j+1] - len[j] || 1);
-      s.push(raw[j].map((v, i) => v + (raw[j+1][i] - v) * f));
-    }
-    const blur = (dim, radius) => {
-      for (let pass = 0; pass < 3; pass++) {
-        const src = s.map(p => p[dim]);
-        for (let i = 0; i < n; i++) {
-          let sum = 0, c = 0;
-          for (let o = -radius; o <= radius; o++) { sum += src[Math.min(n-1, Math.max(0, i + o))]; c++; }
-          s[i][dim] = sum / c;
-        }
-      }
-    };
-    blur(2, Math.round(.7 / step));
-    blur(0, Math.round(.12 / step)); blur(1, Math.round(.12 / step));
-    return s;
-  }
-  function buildWall(pts, bottom, dense = false) {
-    const s = smoothCurve(dense ? pts : sampleCurve(pts, 60), .03);
-    const verts = [];
-    const n = s.length;
-    const nor = s.map((p, i) => {
-      const a = s[Math.max(0, i-1)], b = s[Math.min(n-1, i+1)];
-      const tx = b[0]-a[0], tz = b[1]-a[1], l = Math.hypot(tx, tz) || 1;
-      return [-tz/l, 0, tx/l];
-    });
-    // Back-to-front: iterate from the far end of the curve to the start.
-    for (let i = n - 1; i > 0; i--) {
-      const A = s[i], B = s[i-1], nA = nor[i], nB = nor[i-1];
-      const v = (p, nn, y) => verts.push(p[0], y, p[1], nn[0], nn[1], nn[2], p[2] - y);
-      v(A, nA, bottom); v(A, nA, A[2]); v(B, nB, bottom);
-      v(B, nB, bottom); v(A, nA, A[2]); v(B, nB, B[2]);
-    }
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
-    return { buf, count: verts.length / 7 };
-  }
-
-  // The ribbon's path, seen from above: a front sweep, a round turn, a gentle crossing, a second round
-  // turn and the tall back wall. Every join meets at the same angle, so the edge never kinks.
-  function ribbonPath() {
-    const bez = (p0, p1, p2, p3, n) => Array.from({ length: n }, (_, k) => {
-      const t = k / n, u = 1 - t;
-      return [0, 1].map(i => u*u*u*p0[i] + 3*u*u*t*p1[i] + 3*u*t*t*p2[i] + t*t*t*p3[i]);
-    });
-    const arc = (c, r, a0, a1, n) => Array.from({ length: n }, (_, k) => {
-      const a = (a0 + (a1 - a0) * k / n) * Math.PI / 180;
-      return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)];
-    });
-    const c1 = [1.6, 0.1], r1 = 1.3, c2 = [-2.6, -3.1], r2 = 1.2;
-    const start = [-11, 5.2], in1 = [c1[0], c1[1] + r1], out1 = [c1[0], c1[1] - r1];
-    const in2 = [c2[0], c2[1] + r2], out2 = [c2[0], c2[1] - r2], end = [13, -1.8];
-    const parts = [
-      bez(start, [start[0] + (in1[0] - start[0]) * .35, start[1] + (in1[1] - start[1]) * .35], [in1[0] - 4.2, in1[1]], in1, 240),
-      arc(c1, r1, 90, -90, 120),
-      bez(out1, [out1[0] - 1.5, out1[1]], [in2[0] + 1.5, in2[1]], in2, 120),
-      arc(c2, r2, 90, 270, 120),
-      bez(out2, [out2[0] + 6, out2[1]], [end[0] - 4, end[1] - 1.6], end, 240),
-    ];
-    const pts = parts.flat(); pts.push(end.slice());
-    // The top edge's height along the way (by distance): rising out of the front, level through the
-    // first turn, climbing to the tall back wall, then sinking away. smoothCurve() blurs it into even swells.
-    const len = [0];
-    for (let i = 1; i < pts.length; i++) len.push(len[i-1] + Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]));
-    const at = []; let i0 = 0;
-    for (const p of parts) { at.push(len[i0]); i0 += p.length; }
-    at.push(len[len.length-1]);
-    const [A, T1, B, T2, C, Z] = at;
-    const H = [[A, -2.4], [A + (T1-A)*.55, 1.0], [T1, 1.68], [(T1+B)/2, 1.74], [B, 1.8], [T2, 2.2], [(T2+C)/2, 2.55], [C, 2.8],
-               [C + (Z-C)*.3, 2.9], [C + (Z-C)*.62, 2.3], [Z, .6]];
-    return pts.map((p, i) => {
-      const d = len[i]; let k = 0;
-      while (k < H.length - 2 && H[k+1][0] < d) k++;
-      const f = Math.min(1, Math.max(0, (d - H[k][0]) / (H[k+1][0] - H[k][0])));
-      return [p[0], p[1], H[k][1] + (H[k+1][1] - H[k][1]) * f];
-    });
-  }
-  const ribbon = buildWall(ribbonPath(), -8, true);
-  // Dark dune sweeping up on the right.
-  const hill = buildWall([
-    [-2.6, 5.4, -2.6], [0.4, 4.6, -0.7], [2.8, 3.6, 1.0], [4.6, 2.3, 2.5], [6.2, 0.7, 3.8], [8.2, -1.6, 4.9], [11, -4.4, 5.8],
-  ], -8);
-
-  // ---------------------------------------------------------------
-  //  Matrices
-  // ---------------------------------------------------------------
-  function perspective(fovy, asp, near, far) {
-    const f = 1 / Math.tan(fovy/2), nf = 1/(near-far);
-    return [f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
-  }
-  function lookAt(e, c, up) {
-    let z = [e[0]-c[0], e[1]-c[1], e[2]-c[2]]; let l = Math.hypot(...z); z = z.map(v => v/l);
-    let x = [up[1]*z[2]-up[2]*z[1], up[2]*z[0]-up[0]*z[2], up[0]*z[1]-up[1]*z[0]]; l = Math.hypot(...x); x = x.map(v => v/l);
-    const y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
-    return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
-      -(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]), -(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]), -(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]), 1];
-  }
-  function mul(a, b) {
-    const o = new Array(16);
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
-      let s = 0; for (let k = 0; k < 4; k++) s += a[k*4+r] * b[c*4+k]; o[c*4+r] = s;
-    }
-    return o;
-  }
-
-  // ---------------------------------------------------------------
-  //  Sizing + half-res sky framebuffer
-  // ---------------------------------------------------------------
-  let W = 0, H = 0, skyW = 0, skyH = 0, skyTex = null, skyFbo = null, skyAge = -Infinity;
-  function resize() {
-    // Full sharpness up to 2x: at 1.5x the ribbon's lit top edge goes visibly softer on Retina screens.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
-    canvas.width = W; canvas.height = H;
-    skyW = Math.max(2, Math.round(innerWidth * .4)); skyH = Math.max(2, Math.round(innerHeight * .4));
-    skyAge = -Infinity;
-    if (!skyTex) { skyTex = gl.createTexture(); skyFbo = gl.createFramebuffer(); }
-    gl.bindTexture(gl.TEXTURE_2D, skyTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, skyW, skyH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, skyFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, skyTex, 0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  }
-  // Coalesce resize events to one per frame, so dragging a window edge doesn't reallocate on every event.
-  let resizeQueued = false;
-  addEventListener('resize', () => { if (!resizeQueued) { resizeQueued = true; requestAnimationFrame(() => { resizeQueued = false; resize(); }); } });
-  resize();
-  // Fade in once the first frame is drawn, instead of popping in over the flat page colour.
-  canvas.style.opacity = '0';
-  canvas.style.transition = 'opacity 1.1s cubic-bezier(.2,.7,.3,1)';
-
-  // Gentle pointer parallax.
-  let px = 0, py = 0, tx = 0, ty = 0;
-  let lastInput = 0;
-  addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return; // no parallax from touches and drags on phones
-    tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; lastInput = performance.now();
-  });
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  // Shared CSS colours are only written when they change, so the page isn't restyled for nothing.
-  const varCache = {};
-  const setVar = (k, v) => { if (varCache[k] !== v) { varCache[k] = v; document.documentElement.style.setProperty(k, v); } };
-
-  // ---------------------------------------------------------------
-  //  Time state + controls
-  // ---------------------------------------------------------------
-  const $ = id => document.getElementById('af-' + id);
-  // The time can be previewed from the address only: ?h=17.5 shows half past five in the afternoon.
-  const params = new URLSearchParams(location.search);
-  let mode = params.has('h') ? 'manual' : 'live'; // live | manual
-  let manualHour = params.has('h') ? parseFloat(params.get('h')) : 12;
-  let shownHour = null;
-  if (params.has('clean')) $('page')?.classList.add('hidden');
-
-  const nowHour = () => { const d = new Date(); return d.getHours() + d.getMinutes()/60 + d.getSeconds()/3600; };
-
-  // ---------------------------------------------------------------
-  //  Render loop
-  // ---------------------------------------------------------------
-  function bindQuad(prog) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  }
-  const ribLoc = { pos: 0, nor: 1, top: 2 };
-  function drawWall(w) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, w.buf);
-    gl.enableVertexAttribArray(ribLoc.pos); gl.vertexAttribPointer(ribLoc.pos, 3, gl.FLOAT, false, 28, 0);
-    gl.enableVertexAttribArray(ribLoc.nor); gl.vertexAttribPointer(ribLoc.nor, 3, gl.FLOAT, false, 28, 12);
-    gl.enableVertexAttribArray(ribLoc.top); gl.vertexAttribPointer(ribLoc.top, 1, gl.FLOAT, false, 28, 24);
-    gl.drawArrays(gl.TRIANGLES, 0, w.count);
-  }
-
-  let frameN = 0;
-  const t0 = performance.now();
-  let last = t0, lastDraw = 0, gliding = false, firstFrame = true;
-  const player = document.getElementById('player');
-  function frame(now) {
-    requestAnimationFrame(frame);
-    if (!ready && !checkReady()) return;
-    // Nothing to draw while a photo covers the page.
-    if (player && player.classList.contains('open') && !player.classList.contains('closing')) { last = now; return; }
-    // At rest only the clouds and a slow drift move, so 30fps looks the same and halves the work.
-    // Moving the mouse goes back to full rate.
-    const busy = now - lastInput < 1500 || gliding;
-    // Busy is capped near 60fps: on 120Hz screens the slow parallax looks the same at half the GPU work.
-    if (now - lastDraw < (busy ? 14 : 30)) return;
-    lastDraw = now;
-    const dt = Math.min(.1, (now - last) / 1000); last = now;
-    const time = (calm.matches ? 0 : (now - t0) / 1000) + 40;
-
-    let hour;
-    if (mode === 'live') hour = nowHour();
-    else hour = manualHour;
-    if (shownHour === null) shownHour = hour;
-    // The light always glides to where it should be rather than jumping.
-    let diff = ((hour - shownHour + 36) % 24) - 12;
-    gliding = Math.abs(diff) > .004;
-    shownHour = !gliding ? hour : (shownHour + diff * Math.min(1, dt * 4) + 24) % 24;
-
-    const date = new Date();
-    const { pal } = paletteAt(shownHour, date);
-    // Share a mid-sky colour with the page, so cards fading back and the scroll fade blend into the sky.
-    if ((frameN++ & 7) === 0) setVar('--sky',
-      `rgb(${pal.skyTop.map((v, i) => Math.round((v * .35 + pal.skyBot[i] * .45 + pal.cloudLo[i] * .2) * 255))})`);
-    // The contact card is painted with the same live sky.
-    if ((frameN & 7) === 1) for (const [k, v] of [['skyTop', pal.skyTop], ['skyBot', pal.skyBot], ['glow', pal.glow], ['cloud', pal.cloudHi]])
-      setVar('--af-' + k, `rgb(${v.map(c => Math.round(c * 255))})`);
-    const { noon } = sunTimes(date);
-
-    // Sun position: sweeps left → right across the day, behind the folds.
-    const a = (shownHour - noon) / 12 * Math.PI;
-    const elev = Math.cos(a);
-    const sun = [Math.sin(a) * 1.1, Math.max(elev, -0.15) * .9 + .25, -0.9];
-    const sl = Math.hypot(...sun); sun[0] /= sl; sun[1] /= sl; sun[2] /= sl;
-    const sunUv = [.5 + Math.sin(a) * .42, .42 + Math.max(elev, -.3) * .38];
-
-    // Pass 1: sky into a low-res texture. The clouds drift a fraction of a pixel per frame,
-    // so the texture is only redrawn about 20 times a second (every frame while the light is changing).
-    gl.disable(gl.BLEND);
-    if (gliding || now - skyAge > 48) {
-      skyAge = now;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, skyFbo);
-      gl.viewport(0, 0, skyW, skyH);
-      gl.useProgram(skyProg.p); bindQuad(skyProg);
-      const u = skyProg.u;
-      gl.uniform2f(u.uRes, skyW, skyH); gl.uniform1f(u.uTime, time);
-      gl.uniform3fv(u.uSkyTop, pal.skyTop); gl.uniform3fv(u.uSkyBot, pal.skyBot);
-      gl.uniform3fv(u.uCloudLo, pal.cloudLo); gl.uniform3fv(u.uCloudHi, pal.cloudHi);
-      gl.uniform3fv(u.uGlow, pal.glow); gl.uniform2fv(u.uSunUv, sunUv); gl.uniform1f(u.uSunStr, pal.sun);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
-
-    // Pass 2: blit sky.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, W, H);
-    gl.useProgram(blitProg.p); bindQuad(blitProg);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, skyTex);
-    gl.uniform1i(blitProg.u.uSky, 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    // Pass 3: ribbons.
-    px += (tx - px) * Math.min(1, dt * 2.5); py += (ty - py) * Math.min(1, dt * 2.5);
-    const asp = W / H;
-    const hfov = 58 * Math.PI / 180;
-    const fovy = Math.max(38 * Math.PI / 180, 2 * Math.atan(Math.tan(hfov/2) / asp));
-    const drift = calm.matches ? 0 : Math.sin(time * .05) * .15;
-    const cam = [px * .6 + drift - .4, 3.6 - py * .3, 9.4];
-    const VP = mul(perspective(fovy, asp, .1, 100), lookAt(cam, [0.1 + px * .2, 0.7, -1.2], [0, 1, 0]));
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(ribProg.p);
-    const r = ribProg.u;
-    gl.uniformMatrix4fv(r.uVP, false, VP);
-    gl.uniform3fv(r.uCam, cam); gl.uniform3fv(r.uSun, sun);
-    gl.uniform3fv(r.uRibLo, pal.ribLo); gl.uniform3fv(r.uRibHi, pal.ribHi);
-    gl.uniform3fv(r.uGlow, pal.glow); gl.uniform3fv(r.uRim, pal.rim); gl.uniform3fv(r.uHill, pal.hill);
-    gl.uniform1f(r.uSunStr, pal.sun);
-    gl.uniform2f(r.uRes, W, H); gl.uniform1i(r.uSky, 0);
-    gl.uniform1f(r.uDark, 0); drawWall(ribbon);
-    gl.uniform1f(r.uDark, 1); drawWall(hill);
-    if (firstFrame) { firstFrame = false; requestAnimationFrame(() => { canvas.style.opacity = '1'; }); }
-  }
-  requestAnimationFrame(frame);
-})();
-
 </script>
 </body>
 </html>
