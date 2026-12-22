@@ -2875,12 +2875,17 @@ requestAnimationFrame(animate)
   //  WebGL setup
   // ---------------------------------------------------------------
   const canvas = document.getElementById('airfold');
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+  // On Retina screens hardware multisampling was 40% of the background's GPU time, yet only the ribbon's
+  // top edge needs smoothing there: the ribbon shader feathers that edge itself (EDGE_AA below), which
+  // looks the same for a fraction of the cost. Standard screens keep multisampling, where it's cheap.
+  const msaa = (window.devicePixelRatio || 1) < 2;
+  const gl = canvas.getContext('webgl', { antialias: msaa, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
   if (!gl) { return; }
 
   // Shaders compile in the background where the browser allows it: nothing is asked of the GPU until
   // they're done, so the page never freezes at load while the site's intro animation is running.
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  const edgeAA = !msaa && !!gl.getExtension('OES_standard_derivatives');
   function compile(type, src) {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
     return s;
@@ -2966,7 +2971,7 @@ requestAnimationFrame(animate)
   varying vec3 vP; varying vec3 vN; varying float vTop;
   void main(){ vP = aPos; vN = aNor; vTop = aTop; gl_Position = uVP * vec4(aPos,1.); }`;
 
-  const RIB_FS = `
+  const RIB_FS = (edgeAA ? '#extension GL_OES_standard_derivatives : enable\n#define EDGE_AA\n' : '') + `
   precision highp float;
   varying vec3 vP; varying vec3 vN; varying float vTop;
   uniform vec3 uCam, uSun;
@@ -2984,11 +2989,16 @@ requestAnimationFrame(animate)
     float lit = max(dot(N, uSun), 0.);
     float trans = max(dot(-N, uSun), 0.);
     float rim = exp(-vTop*45.);
+    // Feathers the top edge over one pixel, in place of multisampling.
+    float edge = 1.;
+    #ifdef EDGE_AA
+    edge = clamp(vTop / max(fwidth(vTop), 1e-6), 0., 1.);
+    #endif
 
     if (uDark > .5) {
       float hf = clamp((vP.y + 3.)/7., 0., 1.);
       vec3 col = uHill * (.8 + .6*hf) + uGlow*pow(fres,3.)*.14 + uRim*rim*.3 + uGlow*lit*.06;
-      gl_FragColor = vec4(col, .97);
+      gl_FragColor = vec4(col, .97 * edge);
       return;
     }
 
@@ -3013,7 +3023,7 @@ requestAnimationFrame(animate)
     col *= mix(vec3(.9, .94, 1.08), vec3(1.07, 1., .95), smoothstep(.1, .9, suv.x));
 
     float a = clamp(.6 + .3*pow(fres, 1.5) + rim*.25 - (1.-hf)*.08, 0., .97);
-    gl_FragColor = vec4(col, a);
+    gl_FragColor = vec4(col, a * edge);
   }`;
 
   const skyProg = program(QUAD_VS, SKY_FS);
@@ -3255,7 +3265,8 @@ requestAnimationFrame(animate)
     // At rest only the clouds and a slow drift move, so 30fps looks the same and halves the work.
     // Moving the mouse goes back to full rate.
     const busy = now - lastInput < 1500 || gliding;
-    if (!busy && now - lastDraw < 30) return;
+    // Busy is capped near 60fps: on 120Hz screens the slow parallax looks the same at half the GPU work.
+    if (now - lastDraw < (busy ? 14 : 30)) return;
     lastDraw = now;
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     const time = (calm.matches ? 0 : (now - t0) / 1000) + 40;
