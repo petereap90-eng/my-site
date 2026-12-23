@@ -10,7 +10,16 @@
 <!-- The first photo in the list, fetched early. If another photo goes first, put its -card file here. -->
 <link rel="preload" as="image" href="images/DSCF0264-v2-card.webp" fetchpriority="high">
 <link rel="preload" href="fonts/GeistSerif-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch{}</script>
+<script>
+// Light or dark follows the system. A choice made on the switch is kept as "chosen/what the system was", and
+// counts only until the system changes.
+{
+ const system=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'
+ let look=system
+ try{const [chosen,then]=(localStorage.getItem('look')??'').split('/');if(then===system)look=chosen}catch{}
+ if(look==='dark')document.documentElement.classList.add('dark')
+}
+</script>
 <style>
 *{box-sizing:border-box}
 /* A triangular pointer with a notch in its base, like Figma's multiplayer cursors, used everywhere. */
@@ -1556,11 +1565,25 @@ function drawTheme(){
  paintPage()
  eclipse?.draw()
 }
-function setTheme(dark){
+const systemDark=matchMedia('(prefers-color-scheme: dark)')
+function showTheme(dark){
  theme.target=+dark
- themeButton.setAttribute('aria-checked',dark)
- try{localStorage.setItem('theme',dark?'dark':'light')}catch{}
+ themeButton.setAttribute('aria-checked',!!dark)
 }
+// Chosen on the switch. Kept until the system next changes; choosing what the system has is just following it.
+function setTheme(dark){
+ showTheme(dark)
+ const name=d=>d?'dark':'light'
+ try{
+  if(!!dark===systemDark.matches)localStorage.removeItem('look')
+  else localStorage.setItem('look',name(dark)+'/'+name(systemDark.matches))
+ }catch{}
+}
+// The system changing, while the page is open, sends the switch across by itself.
+systemDark.addEventListener('change',e=>{
+ try{localStorage.removeItem('look')}catch{}
+ showTheme(e.matches)
+})
 // The pill's margin inside the groove, its width over its height, and where its middle rests from the end.
 const TOGGLE={pad:4,wide:1.26,start:4+38*1.26/2}
 const ECLIPSE_GLASS=`
@@ -1717,7 +1740,7 @@ function makeEclipse(){
  return {layout,draw}
 }
 let eclipse=makeEclipse()
-// The last choice is remembered; a first visit starts light.
+// The script at the top of the page has worked out which to start in.
 if(root.classList.contains('dark')){theme.k=theme.u=theme.target=1;theme.day=theme.lead=0;themeButton.setAttribute('aria-checked',true)}
 root.classList.remove('dark')
 layoutTheme()
